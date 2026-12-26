@@ -5,6 +5,7 @@ const GOAL_DEFS = [
   {id:'tank', label:'Tankiness / Survivability', ico:''},
   {id:'pve', label:'PvE Hard Mode', ico:''},
   {id:'pvp', label:'PvP', ico:''},
+  {id:'dungeon', label:'Dungeon Gear Only (F2P)', ico:''},
 ];
 const KIND = {gear:'Gear', enchant:'Enhancement', exceed:'Amplify', stones:'Manastones', theo:'Theostone', arcana:'Arcana', wings:'Wings', stigma:'Stigma', daevanion:'Daevanion', skill:'Skill', soul:'Soul Imprint'};
 const REGION_NAME = {nae:'NA East', naw:'NA West', eu:'Europe', asia:'Asia', la:'Latin America'};
@@ -183,6 +184,31 @@ function ladderHtml(d, c){
   return '<div class="ladder">'+list.map(x=>'<span class="'+((c.target||'').includes(x[1].split(' (')[0])?'hot':'')+'">'+x[0]+' '+esc(x[1])+'</span>').join('')+'</div>';
 }
 
+function f2pFootHtml(c){
+  if(!c || !c.f2p) return '';
+  const on = !!c.craftedOverride;
+  return '<div class="f2pfoot"><span>'+esc(c.craftedNote||'Crafted gear is long-term BiS')+(on && c.dungeonTarget ? ' · dungeon: '+esc(c.dungeonTarget) : '')+'</span>'
+    + '<label class="craftlbl" onclick="event.stopPropagation()"><input type="checkbox" class="craftchk" data-slot="'+esc(c.slot)+'" '+(on?'checked':'')+'> Switch to Crafted BiS</label></div>';
+}
+
+function gearTargetHtml(d, g){
+  const t = (d.gearTargets||{})[g.slot];
+  if(!t) return '';
+  return '<div class="gtgt"><div class="gcols"><div><small>Current</small>'+esc(t.current)+'</div><div class="garrow">➜</div><div><small>'+(t.dungeonMode?'Optimal · dungeon gear':'Optimal')+'</small><b class="'+(t.met?'ok':'')+'">'+esc(t.target)+(t.targetLevel?' <span class="muted">(item level '+esc(t.targetLevel)+')</span>':'')+(t.met?' ✓':'')+'</b></div></div>'
+    + '<div class="srchips">'+(t.chips||[]).map(x=>'<span class="srchip">'+esc(x)+'</span>').join('')+'</div></div>'
+    + f2pFootHtml(t);
+}
+
+async function setCraftedSlot(slot, on){
+  const s = state.data.snapshot;
+  try{
+    const d = await api('/api/crafted-slots', {method:'POST', headers:JSONH, body:JSON.stringify({region:s.region, serverId:s.serverId, name:s.name, slot, crafted:on, goals:state.goals})});
+    d.progress = state.data.progress; d.firstSync = state.data.firstSync;
+    state.data = d; state.goals = d.goals || [];
+    render();
+  }catch(e){ toast(e.message, true); }
+}
+
 function renderCard(d, c){
   const top = c.rank<=3 ? ' top'+c.rank : '';
   const icon = c.icon ? '<img src="'+esc(c.icon)+'" alt="" referrerpolicy="no-referrer">' : '';
@@ -200,7 +226,7 @@ function renderCard(d, c){
     + srcHtml(d, c)
     + (c.note?'<div class="note">\u26a0 '+esc(c.note)+'</div>':'')
     + '<div class="cardfoot"><button class="chk" data-done="'+esc(c.id)+'" data-title="'+esc(c.title)+'"><span class="box"></span>'+(c.kind==='stigma'?'Already Maxed / Mark Completed':'Mark Completed')+'</button></div>'
-    + '</div></details></div>';
+    + '</div></details>' + f2pFootHtml(c) + '</div>';
 }
 
 function renderRoadmap(d){
@@ -209,7 +235,12 @@ function renderRoadmap(d){
   if(d.benchmarkNote) html += '<div class="note" style="margin-bottom:12px">'+esc(d.benchmarkNote)+'</div>';
   if(rm.length){
     const n = rm[0];
-    html += '<div class="next"><div class="rank">#1</div><div><div class="k">Pursue first</div><div class="t">'+esc(n.title)+'</div><div class="s">Where: '+esc(n.where)+' \u2014 '+esc(n.how)+'</div></div></div>';
+    const nchips = (n.src && n.src.chips) ? n.src.chips.slice(0,2) : (n.where ? [n.where.split(' (')[0]] : []);
+    const nstep = (n.src && n.src.step) ? n.src.step : '';
+    html += '<div class="next"><div class="rank">#1</div><div class="nbody"><div class="k">Pursue first</div><div class="t">'+esc(n.title)+'</div>'
+      + '<div class="nchips"><span class="nchip">Now: '+esc(n.current||'-')+'</span><span class="nchip tgt">Target: '+esc(n.target||'-')+'</span>'
+      + '<span class="nchip imp">'+esc(n.impactLabel||'')+' impact</span>'+nchips.map(x=>'<span class="srchip">'+esc(x)+'</span>').join('')+'</div>'
+      + (nstep ? '<div class="s">'+esc(nstep)+'</div>' : '') + '</div></div>' + f2pFootHtml(n);
     html += '<div class="cards">' + rm.map(c=>renderCard(d,c)).join('') + '</div>';
   } else {
     html += '<div class="panel">All benchmark upgrades are complete or marked done.</div>';
@@ -228,6 +259,7 @@ function renderGear(d){
     + '<div class="sub">'+esc(g.grade||'')+(g.itemLevel?' \u00b7 item level '+g.itemLevel:'')+(g.maxEnchant?' \u00b7 max +'+g.maxEnchant:'')+(g.sources && g.sources.length?' \u00b7 '+esc(g.sources.join(', ')):'')+'</div>'
 
     + (g.arcanaSet ? '<div class="sub">Set: '+esc(g.arcanaSet)+'</div>' : '')
+    + gearTargetHtml(d, g)
     + ((d.rollCompare||{})[g.slot] ? rollsHtml(d.rollCompare[g.slot], false) : '')
     + '</div></div>').join('') + '</div>';
 }
@@ -243,6 +275,24 @@ function renderStats(d){
     + '<div class="panel"><h3>Character stats'+(d.snapshot.sheet?' (incl. NotMeter sheet, '+esc(d.snapshot.sheet.valueCount)+' values)':' (PlayNC)')+'</h3><table><tr><th>Stat</th><th class="num">Value</th><th>Effects</th></tr>'+rows+'</table></div></div>';
 }
 
+function lvlSelect(s){
+  const cur = Number(s.level)||1;
+  const top = Math.max(20, cur, Number(s.autoLevel)||0);
+  let opts = '';
+  for(let i=1;i<=top;i++) opts += '<option value="'+i+'"'+(i===cur?' selected':'')+'>'+i+'</option>';
+  return '<select class="lvlsel'+(s.manualLevel?' manual':'')+'" data-cat="'+esc(s.category)+'" data-skill="'+esc(s.name)+'" title="'+(s.manualLevel?'Manually set (auto: Lv.'+esc(s.autoLevel)+')':'Auto-populated level')+'">'+opts+'</select>';
+}
+
+async function setSkillLevel(cat, skill, level){
+  const s = state.data.snapshot;
+  try{
+    const d = await api('/api/skill-levels', {method:'POST', headers:JSONH, body:JSON.stringify({region:s.region, serverId:s.serverId, name:s.name, category:cat, skill, level:Number(level), goals:state.goals})});
+    d.progress = state.data.progress; d.firstSync = state.data.firstSync;
+    state.data = d; state.goals = d.goals || [];
+    render();
+  }catch(e){ toast(e.message, true); }
+}
+
 function renderSkills(d){
   const b = d.benchmark || {};
   const avg = Object.assign({}, b.activeSkills||{}, b.passiveSkills||{});
@@ -250,9 +300,9 @@ function renderSkills(d){
   const sk = d.snapshot.skills;
   const sel = d.activeSelection || {};
   const isActive = s => (s.active!=null ? !!s.active : (s.category==='Passive' ? (s.level||0)>0 : !!s.equipped));
-  const row = (s, a)=>'<tr class="'+(isActive(s)?'':'inactive')+'"><td class="actcell"><input type="checkbox" class="actchk" data-cat="'+esc(s.category)+'" data-skill="'+esc(s.name)+'" aria-label="Active" title="Active in your PvE / PvP preset"'+(isActive(s)?' checked':'')+'></td><td>'+esc(s.name)+'</td><td class="num">Lv.'+esc(s.level)+'</td><td class="num">'+(a!=null?'Lv.'+a:'—')+'</td></tr>';
-  const head = label=>'<tr><th class="actcell">Active</th><th>'+label+'</th><th class="num">You (API)</th><th class="num">Top avg</th></tr>';
-  const h3 = (cat, label, list, style)=>'<h3'+(style?' style="'+style+'"':'')+' class="skhead"><span>'+label+' <small class="muted">'+list.filter(isActive).length+'/'+list.length+' active</small></span>'+((sel[cat]||{}).customized?'<button class="resetlink" data-reset-cat="'+cat+'" title="Back to Preset 1 as exported">Reset</button>':'')+'</h3>';
+  const row = (s, a)=>'<tr class="'+(isActive(s)?'':'inactive')+'"><td class="actcell"><input type="checkbox" class="actchk" data-cat="'+esc(s.category)+'" data-skill="'+esc(s.name)+'" aria-label="Active" title="Active in your PvE / PvP preset"'+(isActive(s)?' checked':'')+'></td><td>'+esc(s.name)+'</td><td class="num">'+lvlSelect(s)+'</td><td class="num">'+(a!=null?'Lv.'+a:'—')+'</td></tr>';
+  const head = label=>'<tr><th class="actcell">Active</th><th>'+label+'</th><th class="num">Level</th><th class="num">Top avg</th></tr>';
+  const h3 = (cat, label, list, style)=>'<h3'+(style?' style="'+style+'"':'')+' class="skhead"><span>'+label+' <small class="muted">'+list.filter(isActive).length+'/'+list.length+' active</small></span>'+(((sel[cat]||{}).customized || list.some(s=>s.manualLevel))?'<button class="resetlink" data-reset-cat="'+cat+'" title="Back to auto-populated levels and Preset 1 as exported">Reset</button>':'')+'</h3>';
   const stigL = sk.filter(s=>s.category==='Dp'), actL = sk.filter(s=>s.category==='Active'), pasL = sk.filter(s=>s.category==='Passive');
   const sm = d.stigmaMax || {checked:false, active:false};
   let stigBox;
@@ -367,9 +417,11 @@ function render(){
   dash.querySelectorAll('.tab').forEach(el=>el.onclick = ()=>{ state.tab = el.dataset.tab; render(); });
   dash.querySelectorAll('[data-done]').forEach(el=>el.onclick = ()=>setOverride(el.dataset.done, true, el.dataset.title));
   dash.querySelectorAll('[data-undo]').forEach(el=>el.onclick = ()=>setOverride(el.dataset.undo, false));
+  dash.querySelectorAll('.craftchk').forEach(el=>{ el.onclick = (e)=>e.stopPropagation(); el.onchange = ()=>setCraftedSlot(el.dataset.slot, el.checked); });
   const smBox = $('#allStigmasMaxed');
   if(smBox) smBox.onchange = ()=>setStigmasMaxed(smBox.checked);
   dash.querySelectorAll('.actchk').forEach(el=>el.onchange = ()=>setActiveSkill(el.dataset.cat, el.dataset.skill, el.checked));
+  dash.querySelectorAll('.lvlsel').forEach(el=>el.onchange = ()=>setSkillLevel(el.dataset.cat, el.dataset.skill, el.value));
   dash.querySelectorAll('[data-reset-cat]').forEach(el=>el.onclick = ()=>setActiveSkill(el.dataset.resetCat, null, false, true));
   if(openBoards.length) dash.querySelectorAll('details.dboard').forEach(dt=>{ const b=dt.querySelector('summary b'); if(b && openBoards.includes(b.textContent)) dt.open = true; });
   if(closedCards.length) dash.querySelectorAll('.card').forEach(cd=>{ const dt=cd.querySelector('details.cfold'); if(dt && closedCards.includes(cd.dataset.id)) dt.open = false; });

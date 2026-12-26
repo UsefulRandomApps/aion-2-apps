@@ -120,6 +120,21 @@ main{padding:20px 24px 60px;min-width:0}
 .next .k{font-size:11px;letter-spacing:.18em;color:var(--gold);text-transform:uppercase}
 .next .t{font-size:18px;font-weight:600}
 .next .s{color:var(--muted);font-size:13px}
+.next{flex-wrap:wrap}
+.next .nbody{flex:1;min-width:0}
+.nchips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.nchip{font-size:11.5px;border:1px solid var(--line2);border-radius:999px;padding:2px 9px;color:#c3cede;background:#0b101b}
+.nchip.tgt{border-color:#5a4a26;color:#f3d38a}
+.nchip.imp{color:#9fe3f5;border-color:#2f5d72}
+.f2pfoot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px;padding-top:6px;border-top:1px dashed #23304a;font-size:11.5px;color:var(--dim)}
+.card>.f2pfoot,.next>.f2pfoot{grid-column:1/-1;width:100%}
+.craftlbl{display:flex;align-items:center;gap:5px;cursor:pointer;color:#aeb9cb;user-select:none}
+.craftlbl input{accent-color:#e8c477;margin:0}
+.gtgt{margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:7px 10px;background:#0b101b}
+.gcols{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;font-size:12.5px}
+.gcols small{display:block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.gcols b.ok{color:#9fe3f5}
+.garrow{color:var(--dim)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:12px;align-items:start}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;grid-template-columns:54px 1fr;gap:12px;position:relative;transition:.15s}
 .card:hover{border-color:#33456a}
@@ -294,6 +309,8 @@ tr.inactive td{color:#6f7a8c}
 tr.inactive td:nth-child(2){opacity:.75}
 .skhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .skhead small{font-weight:400;font-size:12px;margin-left:6px}
+.lvlsel{background:#0b101b;color:#dfe6f2;border:1px solid var(--line2);border-radius:6px;padding:1px 4px;font-size:12px;min-width:52px}
+.lvlsel.manual{border-color:var(--gold);color:var(--gold2)}
 .resetlink{background:transparent;border:0;color:var(--dim);font-size:12px;cursor:pointer;text-decoration:underline;padding:0}
 .resetlink:hover{color:var(--gold)}
 </style>

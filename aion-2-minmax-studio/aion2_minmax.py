@@ -69,7 +69,7 @@ def _guard_stdio():
 _guard_stdio()
 
 APP_NAME = "Aion 2 Min-Max Studio"
-VERSION = "1.2.2"
+VERSION = "1.3.0"
 APP_VERSION = VERSION
 GITHUB_REPO = "UsefulRandomApps/aion-2-apps"
 # Bump this when an Aion 2 patch changes stigmas; users who ticked "All Stigmas Maxed"
@@ -328,7 +328,7 @@ def norm_item(name):
 def faction_item(name, race_name):
     """Show faction-appropriate Dragon Lord names (benchmark data mixes Elyos/Asmodian names)."""
     race = (race_name or "").lower()
-    if not name or not ("elyos" in race or "asmodian" in race):
+    if not name or "Dragon Lord" not in name or not ("elyos" in race or "asmodian" in race):
         return name
     out = name
     for elyos, asmo in FACTION_WORDS:
@@ -810,6 +810,70 @@ def apply_active_selection(snap, prof):
     return view, sel
 
 
+SKILL_LEVEL_CAP = 40
+
+
+def skill_level_key(cat, name):
+    return "%s|%s" % (cat, name)
+
+
+def apply_skill_levels(snap, prof):
+    """Manual skill / passive / stigma level overrides win over the auto-populated
+    PlayNC / NotMeter level (and over All Stigmas Maxed)."""
+    levels = ((prof or {}).get("overrides") or {}).get("skillLevels") or {}
+    view = json.loads(json.dumps(snap))
+    applied = {}
+    for sk in view.get("skills") or []:
+        k = skill_level_key(sk.get("category"), sk.get("name"))
+        sk["autoLevel"] = sk.get("level")
+        if k in levels and isinstance(levels[k], int):
+            sk["level"] = levels[k]
+            sk["manualLevel"] = True
+            applied[k] = levels[k]
+    return view, applied
+
+
+def set_skill_level(body):
+    region = (body.get("region") or "nae").lower()
+    server_id = body.get("serverId")
+    name = body.get("name")
+    cat = body.get("category")
+    if not (server_id and name):
+        raise ApiError("Missing character.", 400)
+    if cat not in ACTIVE_KEYS:
+        raise ApiError("Unknown skill category.", 400)
+    with PROFILE_LOCK:
+        path, prof = find_profile(region, server_id, name)
+        if not prof or not prof.get("history"):
+            raise ApiError("Analyze this character first.", 404)
+        ovs = prof.get("overrides") or {}
+        levels = dict(ovs.get("skillLevels") or {})
+        if body.get("reset"):
+            levels = {k: v for k, v in levels.items() if not k.startswith(cat + "|")}
+        else:
+            skill = body.get("skill")
+            if not skill:
+                raise ApiError("Missing skill name.", 400)
+            k = skill_level_key(cat, skill)
+            if body.get("level") is None or body.get("auto"):
+                levels.pop(k, None)
+            else:
+                try:
+                    lvl = int(body.get("level"))
+                except (TypeError, ValueError):
+                    raise ApiError("Level must be a number.", 400)
+                if lvl < 1 or lvl > SKILL_LEVEL_CAP:
+                    raise ApiError("Level out of range.", 400)
+                levels[k] = lvl
+        if levels:
+            ovs["skillLevels"] = levels
+        else:
+            ovs.pop("skillLevels", None)
+        prof["overrides"] = ovs
+        save_profile(path, prof)
+    return recompute_saved({"region": region, "serverId": server_id, "name": name, "goals": body.get("goals")})
+
+
 def set_active_skill(body):
     region = (body.get("region") or "nae").lower()
     server_id = body.get("serverId")
@@ -828,6 +892,12 @@ def set_active_skill(body):
         ovs = prof.get("overrides") or {}
         if body.get("reset"):
             ovs.pop(key, None)
+            lv = dict(ovs.get("skillLevels") or {})
+            lv = {k: v for k, v in lv.items() if not k.startswith(cat + "|")}
+            if lv:
+                ovs["skillLevels"] = lv
+            else:
+                ovs.pop("skillLevels", None)
         else:
             skill = body.get("skill")
             if not skill:
@@ -919,8 +989,9 @@ def diff_snapshots(prev, cur, prev_done, cur_done, titles):
 # --------------------------------------------------------------------------
 # Roadmap engine
 # --------------------------------------------------------------------------
-GOALS = ["dps", "tank", "pve", "pvp"]
-GOAL_LABEL = {"dps": "Max DPS", "tank": "Tankiness / Survivability", "pve": "PvE Hard Mode", "pvp": "PvP"}
+GOALS = ["dps", "tank", "pve", "pvp", "dungeon"]
+GOAL_LABEL = {"dps": "Max DPS", "tank": "Tankiness / Survivability", "pve": "PvE Hard Mode", "pvp": "PvP",
+              "dungeon": "Dungeon Gear Only (F2P)"}
 
 SLOT_W = {  # dps, tank, pve, pvp
     "MainHand": (1.6, 0.6, 1.3, 1.0), "SubHand": (0.9, 1.2, 1.0, 1.0),
@@ -1012,6 +1083,7 @@ def fmt_item(g):
 
 
 def stone_targets(bench, group, goals):
+    goals = [g for g in goals or [] if g in ("dps", "tank", "pve", "pvp")]
     rows = ((bench or {}).get("manastones") or {}).get(group) or []
     base = [r[0] for r in rows]
     dps_list = [s for s in base if s in OFFENSE_STONES] or ["Attack", "Critical Hit", "Accuracy Bonus"]
@@ -1029,6 +1101,7 @@ def stone_targets(bench, group, goals):
 
 
 def theo_targets(bench, goals):
+    goals = [g for g in goals or [] if g in ("dps", "tank", "pve", "pvp")]
     rows = (bench or {}).get("theostones") or []
     if not rows:
         return []
@@ -1042,7 +1115,93 @@ def theo_targets(bench, goals):
     return [r["name"] for r in rows[:3]]
 
 
-def build_candidates(snap, bench):
+# --------------------------------------------------------------------------
+# Dungeon Gear Only (F2P): dungeon / drop alternatives to crafted Dragon Lord BiS
+# --------------------------------------------------------------------------
+# Every dungeon / drop item below is a real item that appears in benchmarks.json
+# (leaderboard BiS picks, top-player alternatives, or the bundled item catalog).
+DROP_FAMILIES = ("Ancient Spirit", "Nuakum", "Durvati", "Kromede", "Bakarma", "Ludra", "Abyssal Bracelet")
+DROP_LEVELS = {"Ancient Spirit": 110, "Durvati": 98, "Afflicted Bakarma": 98, "Nuakum": 86,
+               "Enraged Kromede": 86, "Ludra": 86, "Abyssal Bracelet": 70}
+# Used only when a class's own leaderboard alternatives list no dungeon / drop item for the slot.
+SLOT_DROP_FALLBACK = {
+    "SubHand": "Nuakum Guard",
+    "Helmet": "Ancient Spirit Helm",
+    "Shoulder": "Ancient Spirit Pauldrons",
+    "Torso": "Ancient Spirit Breastplate",
+    "Pants": "Nuakum Greaves",
+    "Gloves": "Nuakum Gloves",
+    "Boots": "Nuakum Boots",
+    "Cape": "Durvati Cloak",
+    "Necklace": "Enraged Kromede Necklace",
+    "Earring1": "Afflicted Bakarma Earrings",
+    "Earring2": "Afflicted Bakarma Earrings",
+    "Ring1": "Enraged Kromede Ring",
+    "Ring2": "Enraged Kromede Ring",
+}
+CRAFTED_NOTE = "Crafted gear is long-term BiS"
+
+
+def is_crafted_item(name):
+    return "Dragon Lord" in (name or "")
+
+
+def is_drop_item(name):
+    n = name or ""
+    return any(f.lower() in n.lower() for f in DROP_FAMILIES)
+
+
+def drop_level(name):
+    c = catalog_lookup(name) or {}
+    if c.get("itemLevel"):
+        return c["itemLevel"]
+    for fam, lvl in DROP_LEVELS.items():
+        if fam.lower() in (name or "").lower():
+            return lvl
+    return None
+
+
+def dungeon_target_for(slot, b, race=None):
+    """Best real dungeon / drop item for a slot whose leaderboard BiS is crafted, or None."""
+    if not b or not is_crafted_item(b.get("item")):
+        return None
+    best = None
+    for a in b.get("alts") or []:
+        nm, pct = parse_alt(a)
+        if pct is None:
+            mm = re.match(r"^(.*?)\s+(\d+)%\s*$", nm)
+            if mm:
+                nm, pct = mm.group(1).strip(), int(mm.group(2))
+        if not is_drop_item(nm):
+            continue
+        key = (drop_level(nm) or 0, pct or 0)
+        if best is None or key > best[0]:
+            best = (key, nm, pct)
+    if best:
+        name, pct, src = best[1], best[2], "alt"
+    else:
+        name, pct, src = SLOT_DROP_FALLBACK.get(slot), None, "catalog"
+    if not name:
+        return None
+    return {"item": faction_item(name, race), "raw": name, "pct": pct, "from": src,
+            "itemLevel": drop_level(name)}
+
+
+def dungeon_mode_for_slot(slot, g, b, goals, crafted_slots, race=None):
+    """Return (dungeon target dict, crafted override?) when this slot should show the F2P footer."""
+    if "dungeon" not in (goals or []):
+        return None, False
+    dt = dungeon_target_for(slot, b, race)
+    if not dt:
+        return None, False
+    cur_name = (g or {}).get("name") or ""
+    cur_level = (g or {}).get("itemLevel")
+    if is_crafted_item(cur_name) and cur_level and dt.get("itemLevel") and cur_level >= dt["itemLevel"]:
+        return None, False  # already wearing crafted gear at or above the dungeon target: no downgrade
+    return dt, slot in (crafted_slots or [])
+
+
+def build_candidates(snap, bench, goals=None, crafted_slots=None):
     race = snap.get("raceName")
     gear = {g["slot"]: g for g in snap["gear"]}
     cands = []
@@ -1067,6 +1226,15 @@ def build_candidates(snap, bench):
             tcat = catalog_lookup(b["item"]) or {}
             t_level = tcat.get("itemLevel")
             avg_ench = b.get("avgEnchant")
+            crafted_bis = target
+            dt, crafted_override = dungeon_mode_for_slot(slot, g, b, goals, crafted_slots, race)
+            dungeon_pick = bool(dt) and not crafted_override
+            if dungeon_pick:
+                target = dt["item"]
+                alts = [a for a in alts if norm_item(a) != norm_item(target)]
+                tcat = catalog_lookup(dt["raw"]) or {}
+                t_level = dt.get("itemLevel")
+                avg_ench = None
             accepted = {norm_item(target)} | {norm_item(a) for a in alts}
             cur_level = (g or {}).get("itemLevel")
             same = bool(g) and norm_item(g["name"]) == norm_item(target)
@@ -1074,13 +1242,18 @@ def build_candidates(snap, bench):
             higher = bool(g) and t_level and cur_level and cur_level >= t_level
             # An alternative only counts as done if it is at least the benchmark item's tier.
             matches = same or (is_alt and (higher or not (t_level and cur_level)))
+            if dungeon_pick:
+                # Dungeon priority: the dungeon / drop target (or anything at its tier or higher) counts as done.
+                accepted = {norm_item(target)}
+                same = bool(g) and norm_item(g["name"]) == norm_item(target)
+                matches = same
             if not g or not (matches or higher):
                 gap = 1.0
                 if t_level and cur_level:
                     gap = max(0.25, min(1.5, (t_level - cur_level) / 16.0 + 0.35))
                 elif not g:
                     gap = 1.5
-                acq = acquisition_for(b["item"])
+                acq = acquisition_for(dt["raw"] if dungeon_pick else b["item"])
                 tgt = target + (" +%s" % (int(round(avg_ench)) if avg_ench else "")) if avg_ench else target
                 cands.append({
                     "id": "gear:" + slot, "kind": "gear", "slot": slot, "slotLabel": label,
@@ -1097,6 +1270,15 @@ def build_candidates(snap, bench):
                     "where": acq["where"], "how": acq["how"], "ladder": acq.get("ladder", False),
                     "base": 60 * gap, "w": w,
                 })
+                if dt:
+                    cands[-1].update({"f2p": True, "dungeonMode": dungeon_pick, "craftedOverride": crafted_override,
+                                      "craftedBis": crafted_bis, "dungeonTarget": dt["item"],
+                                      "craftedNote": CRAFTED_NOTE})
+                if dungeon_pick:
+                    cands[-1]["why"] = ("%s%% of the top %s %ss use %s as a drop alternative." % (
+                        dt["pct"], (bench or {}).get("sampleSize") or "", (bench or {}).get("className") or "player", target)
+                        if dt.get("pct") else "Best dungeon / drop %s used by top players." % label)
+                    cands[-1]["alternatives"] = [crafted_bis] + [a for a in alts if norm_item(a) != norm_item(crafted_bis)][:2]
                 continue
             # item is acceptable -> check enhancement / amplify
             match_note = "Matches the top-player pick" if norm_item(g["name"]) == norm_item(target) else (
@@ -1354,14 +1536,15 @@ def finalize_stones(c, goals):
 
 def goal_multiplier(w, goals):
     idx = {"dps": 0, "tank": 1, "pve": 2, "pvp": 3}
+    goals = [g for g in goals or [] if g in idx]
     if not goals:
         return sum(w) / 4.0
     return sum(w[idx[g]] for g in goals) / len(goals)
 
 
-def compute_roadmap(snap, bench, goals, overrides):
+def compute_roadmap(snap, bench, goals, overrides, crafted_slots=None):
     goals = [g for g in goals if g in GOALS]
-    cands = build_candidates(snap, bench)
+    cands = build_candidates(snap, bench, goals, crafted_slots)
     overrides = overrides or {}
     open_items, done_items = [], []
     for c in cands:
@@ -1501,7 +1684,8 @@ def analyze(body, record=True):
         raw_snap = snap
         snap, stigma_status = apply_stigma_max(raw_snap, prof)
         snap, active_sel = apply_active_selection(snap, prof)
-        roadmap, manual_done, goals = compute_roadmap(snap, bench, goals, overrides)
+        snap, manual_levels = apply_skill_levels(snap, prof)
+        roadmap, manual_done, goals = compute_roadmap(snap, bench, goals, overrides, prof.get("craftedSlots"))
         open_ids_all, _, _ = compute_roadmap(snap, bench, [], {})
         newly_api = completed_from_history(prev, snap, bench)
         if record:
@@ -1517,14 +1701,15 @@ def analyze(body, record=True):
         diff["newlyCompleted"] = newly_api
     remember_character(region, snap.get("serverId"), snap["name"], goals)
     res = assemble_result(snap, bench, bench_note, goals, roadmap, manual_done, overrides, diff,
-                          prev is None, snap_count, path)
+                          prev is None, snap_count, path, prof.get("craftedSlots"))
     res["stigmaMax"] = stigma_status
     res["activeSelection"] = active_sel
+    res["manualSkillLevels"] = manual_levels
     return res
 
 
 def assemble_result(snap, bench, bench_note, goals, roadmap, manual_done, overrides, diff,
-                    first_sync, snap_count, path):
+                    first_sync, snap_count, path, crafted_slots=None):
     gates = []
     cp = snap.get("combatPower") or 0
     gate_defs = [g for g in BENCH["gates"] if "Templar" not in (g.get("detail") or "")]
@@ -1558,6 +1743,7 @@ def assemble_result(snap, bench, bench_note, goals, roadmap, manual_done, overri
         "dungeonEntryCp": BENCH.get("dungeonEntryCp"),
         "profileFile": path.name,
         "savedAt": snap["savedAt"],
+        "craftedSlots": list(crafted_slots or []),
     })
 
 
@@ -1581,6 +1767,34 @@ def set_override(body):
         prof["overrides"] = ovs
         save_profile(path, prof)
     return {"ok": True, "overrides": ovs}
+
+
+def set_crafted_slot(body):
+    """Per-slot 'Switch to Crafted BiS' override, saved in the character's persistent profile."""
+    region = (body.get("region") or "nae").lower()
+    server_id = body.get("serverId")
+    name = body.get("name")
+    slot = body.get("slot")
+    if not (server_id and name and slot):
+        raise ApiError("Missing character or slot.", 400)
+    if slot not in SLOT_ORDER:
+        raise ApiError("Unknown gear slot.", 400)
+    with PROFILE_LOCK:
+        path, prof = find_profile(region, server_id, name)
+        if not prof:
+            raise ApiError("Analyze this character first.", 404)
+        slots = [x for x in (prof.get("craftedSlots") or []) if x in SLOT_ORDER]
+        if body.get("reset"):
+            slots = []
+        elif bool(body.get("crafted", True)):
+            if slot not in slots:
+                slots.append(slot)
+        else:
+            slots = [x for x in slots if x != slot]
+        prof["craftedSlots"] = slots
+        save_profile(path, prof)
+    return recompute_saved({"region": region, "serverId": server_id, "name": name,
+                            "goals": body.get("goals"), "noRemember": True})
 
 
 def set_goals(body):
@@ -1845,21 +2059,23 @@ def recompute_saved(body):
         overrides = prof.get("overrides") or {}
         snap, stigma_status = apply_stigma_max(snap, prof)
         snap, active_sel = apply_active_selection(snap, prof)
+        snap, manual_levels = apply_skill_levels(snap, prof)
         bench, bench_note = get_benchmark(snap.get("className"))
         goals = body.get("goals")
         if goals is None:
             goals = prof.get("goals") or []
         goals = [g for g in goals if g in GOALS]
-        roadmap, manual_done, goals = compute_roadmap(snap, bench, goals, overrides)
+        roadmap, manual_done, goals = compute_roadmap(snap, bench, goals, overrides, prof.get("craftedSlots"))
         prof["goals"] = goals
         save_profile(path, prof)
     diff = diff_snapshots(prev, snap, [], [], {}) if prev else None
     if not body.get("noRemember"):
         remember_character(region, snap.get("serverId"), snap.get("name"), goals)
     res = assemble_result(snap, bench, bench_note, goals, roadmap, manual_done, overrides, diff,
-                          prev is None, len(history), path)
+                          prev is None, len(history), path, prof.get("craftedSlots"))
     res["stigmaMax"] = stigma_status
     res["activeSelection"] = active_sel
+    res["manualSkillLevels"] = manual_levels
     return res
 
 
@@ -1906,6 +2122,7 @@ def import_notmeter(body):
         raw_snap = merge_notmeter(nm, prev)
         snap, stigma_status = apply_stigma_max(raw_snap, prof)
         snap, active_sel = apply_active_selection(snap, prof)
+        snap, manual_levels = apply_skill_levels(snap, prof)
         if cid and not snap.get("characterId"):
             snap["characterId"] = cid
         bench, bench_note = get_benchmark(snap.get("className"))
@@ -1913,7 +2130,7 @@ def import_notmeter(body):
         if goals is None:
             goals = prof.get("goals") or []
         goals = [g for g in goals if g in GOALS]
-        roadmap, manual_done, goals = compute_roadmap(snap, bench, goals, overrides)
+        roadmap, manual_done, goals = compute_roadmap(snap, bench, goals, overrides, prof.get("craftedSlots"))
         newly = completed_from_history(prev, snap, bench)
         history.append(raw_snap)
         prof["history"] = history[-40:]
@@ -1930,9 +2147,10 @@ def import_notmeter(body):
         diff["newlyCompleted"] = newly
     remember_character(region, snap.get("serverId"), snap.get("name") or name, goals)
     result = assemble_result(snap, bench, bench_note, goals, roadmap, manual_done, overrides, diff,
-                          prev is None, snap_count, path)
+                          prev is None, snap_count, path, prof.get("craftedSlots"))
     result["stigmaMax"] = stigma_status
     result["activeSelection"] = active_sel
+    result["manualSkillLevels"] = manual_levels
     low = sorted([{"slot": g["slot"], "slotLabel": g["slotLabel"], "name": g["name"],
                    "enchant": g.get("enchant"), "soulRate": g.get("soulRate")}
                   for g in snap["gear"] if g.get("soulRate") is not None and g["soulRate"] < 100
@@ -2682,6 +2900,42 @@ def add_presentation(result):
         if g.get("detailLoaded") or g.get("stones") or g.get("subStats"):
             comps[g["slot"]] = roll_comparison(g, bench, goals)
     result["rollCompare"] = comps
+    crafted_slots = result.get("craftedSlots") or []
+    bis = (bench or {}).get("bisGear") or {}
+    race = snap.get("raceName")
+    targets = {}
+    f2p_by_slot = {}
+    for g in snap.get("gear") or []:
+        slot = g["slot"]
+        bkey = SLOT_BENCH.get(slot)
+        b = bis.get(bkey) if bkey else None
+        if not b:
+            continue
+        crafted_bis = faction_item(b["item"], race)
+        dt, override = dungeon_mode_for_slot(slot, g, b, goals, crafted_slots, race)
+        pick_dungeon = bool(dt) and not override
+        tgt = dt["item"] if pick_dungeon else crafted_bis
+        acq = acquisition_for(dt["raw"] if pick_dungeon else b["item"])
+        chips = compact_sources({"kind": "gear", "target": tgt, "title": tgt, "where": acq["where"], "how": acq["how"]})["chips"]
+        tlvl = dt.get("itemLevel") if pick_dungeon else (catalog_lookup(b["item"]) or {}).get("itemLevel")
+        met = norm_item(g.get("name") or "") == norm_item(tgt) or bool(tlvl and g.get("itemLevel") and g["itemLevel"] >= tlvl)
+        row = {"slot": slot, "slotLabel": g.get("slotLabel") or SLOT_LABEL.get(slot, slot),
+               "current": fmt_item(g), "target": tgt, "targetLevel": tlvl,
+               "chips": chips, "met": met, "f2p": bool(dt), "dungeonMode": pick_dungeon,
+               "craftedOverride": bool(override), "craftedBis": crafted_bis,
+               "dungeonTarget": dt["item"] if dt else None, "craftedNote": CRAFTED_NOTE if dt else None}
+        targets[slot] = row
+        if dt:
+            f2p_by_slot[slot] = row
+    result["gearTargets"] = targets
+    result["craftedSlots"] = list(crafted_slots)
+    result["dungeonMode"] = "dungeon" in goals
+    for c in (result.get("roadmap") or []) + (result.get("manualDone") or []):
+        slot = c.get("slot")
+        if slot in f2p_by_slot and c.get("kind") in ("gear", "enchant", "exceed", "soul") and not c.get("f2p"):
+            row = f2p_by_slot[slot]
+            c.update({"f2p": True, "dungeonMode": row["dungeonMode"], "craftedOverride": row["craftedOverride"],
+                      "craftedBis": row["craftedBis"], "dungeonTarget": row["dungeonTarget"], "craftedNote": CRAFTED_NOTE})
     result["daevCompare"] = daevanion_compare(snap, bench, goals)
     result["titleCompare"] = titles_compare(snap, bench, goals)
     groups = {"weapon": WEAPON_SLOTS, "armor": ARMOR_SLOTS, "accessory": ACCESSORY_SLOTS}
@@ -2770,22 +3024,43 @@ def export_html(result):
         e(str(tc.get("owned") if tc.get("owned") is not None else "-")), e(str(tc.get("total") if tc.get("total") is not None else "-")),
         tslots, e(" > ".join(tc.get("priority") or [])), e(tc.get("pursue") or ""))
     daev_boards_html = "".join(dbits)
+    def f2p_foot(c):
+        if not c.get("f2p"):
+            return ""
+        return "<div class='f2pfoot'>%s &middot; %s</div>" % (
+            e(c.get("craftedNote") or CRAFTED_NOTE),
+            "Crafted BiS selected for this slot" if c.get("craftedOverride") else "Dungeon gear priority")
+
     rows = []
+    first = (result["roadmap"] or [None])[0]
+    pursue_html = ""
+    if first:
+        fchips = ((first.get("src") or {}).get("chips") or [])[:2]
+        pursue_html = ("<div class='pf'><div class='pfk'>Pursue First</div><div class='pft'>%s</div><div class='pfc'>"
+                       "<span class='pill'>Now: %s</span><span class='pill'>Target: %s</span><span class='pill'>%s impact</span>%s</div>%s%s</div>") % (
+            e(first.get("title") or ""), e(str(first.get("current") or "-")), e(str(first.get("target") or "-")),
+            e(first.get("impactLabel") or ""), "".join("<span class='pill'>%s</span>" % e(x) for x in fchips),
+            ("<div class='sub'>%s</div>" % e(first["src"]["step"])) if (first.get("src") or {}).get("step") else "",
+            f2p_foot(first))
     for c in result["roadmap"]:
         rows.append("""<div class="card"><div class="rank">#%d</div><details class="cfold" open><summary><div class="t">%s</div><div class="meta"><span class="pill">%s impact</span> <span class="pill">%s</span>%s</div></summary>
 <div class="body">
 <div class="cv"><b>Now:</b> %s<br><b>Target:</b> %s</div>
-<div class="src"><b>Where:</b> %s<br><b>How:</b> %s</div>%s</div></div>""" % (
+<div class="src"><b>Where:</b> %s<br><b>How:</b> %s</div>%s</div>%s</details></div>""" % (
             c["rank"], e(c.get("title") or ""), e(c.get("impactLabel") or ""), e(c.get("slotLabel") or ""),
             (" <span class='pill'>~%s CP of gap</span>" % format(c["impactCp"], ",")) if c.get("impactCp") else "",
             e(str(c.get("current") or "")), e(str(c.get("target") or "")),
             e(c.get("where") or ""), e(c.get("how") or ""),
-            ("<div class='note'>%s</div>" % e(c["note"])) if c.get("note") else ""))
-    rows = [x.replace("</div></div>", "</div></details></div>") if x.endswith("</div></div>") else x for x in rows]
-    gear_rows = "".join("<tr><td>%s</td><td class='g-%s'>%s</td><td>+%s%s</td><td>%s</td><td>%s</td></tr>" % (
+            ("<div class='note'>%s</div>" % e(c["note"])) if c.get("note") else "",
+            f2p_foot(c)))
+    gt = result.get("gearTargets") or {}
+    gear_rows = "".join("<tr><td>%s</td><td class='g-%s'>%s</td><td>+%s%s</td><td>%s</td><td>%s</td><td>%s%s</td></tr>" % (
         e(g["slotLabel"]), e(g.get("grade") or ""), e(g["name"]), g.get("enchant") or 0,
         (" (Amp %d)" % g["exceed"]) if g.get("exceed") else "", e(g.get("grade") or ""),
-        e(", ".join("%s %s" % (x.get("name"), x.get("value") or "") for x in g.get("stones") or []) or "-"))
+        e(", ".join("%s %s" % (x.get("name"), x.get("value") or "") for x in g.get("stones") or []) or "-"),
+        e((gt.get(g["slot"]) or {}).get("target") or "-") + (" &#10003;" if (gt.get(g["slot"]) or {}).get("met") else ""),
+        ("<div class='f2pfoot'>%s &middot; %s</div>" % (e(CRAFTED_NOTE), "Crafted BiS selected" if gt[g["slot"]].get("craftedOverride") else "Dungeon gear priority"))
+        if (gt.get(g["slot"]) or {}).get("f2p") else "")
         for g in s["gear"])
     stig = "".join("<span class='chip'>%s Lv.%s</span>" % (e(k["name"]), k["level"]) for k in s["skills"] if k["category"] == "Dp" and k.get("active", k["equipped"]))
     act_sk = "".join("<span class='chip'>%s Lv.%s</span>" % (e(k["name"]), k["level"]) for k in s["skills"] if k["category"] == "Active" and k.get("active", k["equipped"]))
@@ -2805,6 +3080,9 @@ h1{font-weight:600;letter-spacing:.04em;margin:0;color:#f3d38a}h2{color:#8fd8ff;
 .rank{font-size:22px;font-weight:700;color:#f3d38a;min-width:52px}.t{font-size:16px;font-weight:600;color:#fff}
 .pill{display:inline-block;border:1px solid #2c3a55;border-radius:999px;padding:1px 9px;font-size:12px;color:#8fd8ff;margin-right:4px}
 .cv{margin-top:6px}.src{margin-top:6px;color:#b9c4d6}.note{margin-top:6px;color:#e0b15a;font-size:12px}
+.f2pfoot{margin-top:6px;padding-top:5px;border-top:1px dashed #23304a;color:#7f8ca3;font-size:11.5px}
+.pf{border:1px solid #5a4a26;border-radius:12px;padding:12px 16px;margin:14px 0;background:rgba(232,196,119,.06)}
+.pfk{font-size:11px;letter-spacing:.18em;color:#e8c477;text-transform:uppercase}.pft{font-size:17px;font-weight:600;color:#fff}.pfc{margin-top:6px}
 table{width:100%%;border-collapse:collapse}td,th{border-bottom:1px solid #1d2636;padding:6px 8px;text-align:left}
 .g-Heroic{color:#ff9a3c}.g-Unique{color:#ffd75a}.g-Special{color:#5ad1ff}.g-Epic{color:#c58cff}.g-Rare{color:#5aa2ff}
 .chip{display:inline-block;background:#111827;border:1px solid #23304a;border-radius:8px;padding:3px 8px;margin:3px}
@@ -2813,11 +3091,12 @@ footer{margin-top:30px;color:#66738a;font-size:12px}
 <div class="hero">%s<div><h1>%s</h1><div class="sub">%s &middot; %s &middot; %s &middot; Lv.%s &middot; %s</div>
 <div class="sub">Build goals: %s</div></div>
 <div class="kpis"><div class="kpi"><b>%s</b><span>Combat Power</span></div><div class="kpi"><b>%s</b><span>Item Level</span></div></div></div>
+%s
 <h2>Upgrade Roadmap (#1 = pursue first)</h2>%s
 %s
 <h2>Stat priorities for these goals</h2>
 <div>Weapon manastones: %s<br>Armor manastones: %s<br>Accessory soulstones: %s<br>Theostones: %s</div>
-<h2>Equipped Gear</h2><table><tr><th>Slot</th><th>Item</th><th>Enchant</th><th>Grade</th><th>Manastones / Soulstones</th></tr>%s</table>
+<h2>Equipped Gear &middot; Current vs Optimal%s</h2><table><tr><th>Slot</th><th>Item</th><th>Enchant</th><th>Grade</th><th>Manastones / Soulstones</th><th>Optimal target</th></tr>%s</table>
 <h2>Active Skills</h2><div>%s</div>
 <h2>Passive Skills</h2><div>%s</div>
 <h2>Stigmas (active)</h2><div>%s</div><div class="sub">%s</div>
@@ -2830,10 +3109,12 @@ footer{margin-top:30px;color:#66738a;font-size:12px}
         e(s["name"] or ""), e(s.get("className") or ""), e(s.get("serverName") or ""), e(s.get("region") or ""),
         e(str(s.get("level") or "")), e(s.get("raceName") or ""), e(goal_txt),
         format(s.get("combatPower") or 0, ","), format(s.get("itemLevel") or 0, ","),
+        pursue_html,
         "".join(rows) or "<p>All benchmark upgrades complete.</p>",
         ("<h2>Manually marked completed</h2><ul>%s</ul>" % manual) if manual else "",
         e(", ".join(sp["weapon"])), e(", ".join(sp["armor"])), e(", ".join(sp["accessory"])),
         e(", ".join(sp["theostones"]) or "-"),
+        " (Dungeon Gear Only)" if result.get("dungeonMode") else "",
         gear_rows, act_sk or "-", pas_sk or "-", stig or "-", e(STIGMA_NOTE), daev_boards_html, title_html, e(s.get("wing") or "-"), e((s.get("pet") or "-") + (" (Lv.%s)" % s["petLevel"] if s.get("petLevel") else "")),
         e(result.get("savedAt") or ""), e(((result.get("benchmark") or {}).get("source")) or "general rules"))
 
@@ -3138,10 +3419,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, import_notmeter(body))
             if u.path == "/api/override":
                 return self._send(200, set_override(body))
+            if u.path == "/api/crafted-slots":
+                return self._send(200, set_crafted_slot(body))
             if u.path == "/api/goals":
                 return self._send(200, set_goals(body))
             if u.path == "/api/stigmas-maxed":
                 return self._send(200, set_stigmas_maxed(body))
+            if u.path == "/api/skill-levels":
+                return self._send(200, set_skill_level(body))
             if u.path == "/api/active-skills":
                 return self._send(200, set_active_skill(body))
             if u.path == "/api/apply-update":

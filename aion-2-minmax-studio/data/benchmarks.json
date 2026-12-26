@@ -1598,6 +1598,18 @@
    "Abyssal Waves Wings": {
     "where": "Sanctuary - Abyssal Forge: Ludra",
     "how": "Sealed Abyssal Waves Wings have been an Abyssal Forge: Ludra reward since the 4 November 2026 patch."
+   },
+   "Afflicted Bakarma": {
+    "where": "Expedition / Sanctuary reward chests (PlayNC: Reward Chest, Expedition, Sanctuary)",
+    "how": "PlayNC lists Afflicted Bakarma accessories' sources as Reward Chest, Expedition, Sanctuary."
+   },
+   "Enraged Kromede": {
+    "where": "Expedition / Sanctuary reward chests (PlayNC: Reward Chest, Expedition, Sanctuary)",
+    "how": "PlayNC lists Enraged Kromede accessories' sources as Reward Chest, Expedition, Sanctuary."
+   },
+   "Ludra's Heart": {
+    "where": "Abyssal Forge: Ludra Sanctuary (Reward Chest, Sanctuary)",
+    "how": "Ludra's Heart is a Ludra Sanctuary drop / reward item; check the in-game source list for the exact chest."
    }
   },
   "systems": {
