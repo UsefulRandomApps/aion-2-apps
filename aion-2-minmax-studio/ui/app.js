@@ -271,7 +271,7 @@ function renderSkills(d){
 function daevEffText(n){
   return (n.effects||[]).map(e=>e.name+' '+(e.percent && typeof e.value==='number' ? '+'+e.value+'%' : '+'+(e.value??''))).join(', ');
 }
-const DAEV_ACTION = {keep:'Keep', add:'Add \u2014 recommended', remove:'Remove \u2014 reallocate', next:'Add next (new points)', start:'Start', none:'Not opened'};
+const DAEV_ACTION = {keep:'Keep', add:'Add \u2014 recommended', remove:'Remove \u2014 reallocate', start:'Start', none:'Not opened'};
 
 function daevNodeGrid(b){
   if(!b.nodes || !b.nodes.length) return '<div class="muted" style="font-size:12px;margin-top:8px">Node layout is available after a NotMeter import (NMCHAR code or decoded JSON). PlayNC only reports opened node counts.</div>';
@@ -287,7 +287,6 @@ function daevNodeGrid(b){
     if(n.start) cls = 'start';
     else if(o && n.action==='remove') cls = 'open rm';
     else if(o && n.action==='add') cls = 'closed add';
-    else if(o && n.action==='next') cls = 'closed next';
     else cls = n.open ? 'open' : 'closed';
     const act = o ? (DAEV_ACTION[n.action] || '') : (n.open ? 'opened' : 'not opened');
     const cost = (!n.start && n.cost!=null) ? ' \u00b7 '+n.cost+' pt'+(n.cost===1?'':'s') : '';
@@ -297,19 +296,12 @@ function daevNodeGrid(b){
   if(!o){
     return out + '<div class="dlegend"><span><i class="dn open"></i>Opened</span><span><i class="dn closed"></i>Not opened</span><span><i class="dn start"></i>Start</span></div>';
   }
-  const hasNext = (o.next||[]).length>0;
-  out += '<div class="dlegend"><span><i class="dn start"></i>Start</span><span><i class="dn open"></i>Keep</span><span><i class="dn closed add"></i>Add (Green)</span><span><i class="dn open rm"></i>Remove (Red)</span>'+(hasNext?'<span><i class="dn closed next"></i>Add next</span>':'')+'</div>';
+  out += '<div class="dlegend"><span><i class="dn start"></i>Start</span><span><i class="dn open"></i>Keep</span><span><i class="dn closed add"></i>Add (Green)</span><span><i class="dn open rm"></i>Remove (Red)</span></div>';
   const zero = !o.removeCount && !o.addCount;
   out += '<div class="dopt"><div class="doptline"><b>Stat-Optimized Respec</b> <span class="muted">\u00b7 '+esc(o.className||'')+' \u00b7 '+esc(o.goalLabel||'balanced')+'</span></div>'
     + '<div class="'+(zero?'up':'')+'">'+esc(o.summary)+'</div>'
     + (zero?'':'<div class="muted" style="font-size:11px">Moves '+o.removePoints+' pts from red tiles to green tiles \u00b7 same '+o.budget+' pts</div>')
     + '</div>';
-  if(hasNext){
-    const spent = o.next.reduce((a,n)=>a+n.cost,0);
-    out += '<div class="dnext"><span class="muted">Add next ('+spent+' pts, up to '+o.patchCap+' pts this patch):</span> '+o.next.map((n,i)=>'<span class="chip" title="'+esc(daevEffText(n))+'">'+esc(daevEffText(n))+' \u00b7 '+n.cost+'p</span>').join('')+'</div>';
-  } else if(o.budget >= o.patchCap){
-    out += '<div class="dnext muted">At this patch\'s available points for this board ('+o.patchCap+' pts).</div>';
-  }
   return out;
 }
 

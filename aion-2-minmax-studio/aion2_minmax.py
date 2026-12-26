@@ -69,7 +69,7 @@ def _guard_stdio():
 _guard_stdio()
 
 APP_NAME = "Aion 2 Min-Max Studio"
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 APP_VERSION = VERSION
 GITHUB_REPO = "UsefulRandomApps/aion-2-apps"
 # Bump this when an Aion 2 patch changes stigmas; users who ticked "All Stigmas Maxed"
@@ -2549,14 +2549,6 @@ def optimize_layout(board_name, nodes, goals, cls, skills, bench_sk):
         else:
             a = "none"
         actions[i] = a
-    nxt_idx, grown = extend_next(bd, vals, opt, patch_cap, 5) if opt_cost < patch_cap else ([], opt)
-    next_nodes = []
-    for i in nxt_idx:
-        n = bd.nodes[i]
-        next_nodes.append({"row": n["row"], "col": n["col"], "cost": bd.cost[i],
-                           "effects": n.get("effects") or [], "alreadyOpen": bool(cur >> i & 1)})
-        if actions[i] == "none":
-            actions[i] = "next"
     # stat delta
     def totals(mask):
         out = collections.OrderedDict()
@@ -2591,7 +2583,7 @@ def optimize_layout(board_name, nodes, goals, cls, skills, bench_sk):
         "currentScore": round(bd.value_of(cur, vals), 2), "optimalScore": round(bd.value_of(opt, vals), 2),
         "removeCount": len(remove), "addCount": len(add), "keepCount": len(keep),
         "removePoints": sum(bd.cost[i] for i in remove), "addPoints": sum(bd.cost[i] for i in add),
-        "deltas": deltas, "summary": summary, "next": next_nodes,
+        "deltas": deltas, "summary": summary, 
         "nodeActions": node_out,
         "currentConnected": bd.connected(cur),
     }
@@ -2741,8 +2733,6 @@ def export_html(result):
                         return "#e05252", "rgba(60,150,175,.35)", "Remove - reallocate"
                     if a == "add":
                         return "#4cc46a", "#101624", "Add - recommended"
-                    if a == "next":
-                        return "#b08cff", "#101624", "Add next (new points)"
                     if n.get("open"):
                         return "#3f8fa6", "rgba(60,150,175,.35)", "Keep" if o else "Opened"
                     return "#2c3550", "#101624", "Not opened"
@@ -2757,14 +2747,9 @@ def export_html(result):
                 grid = "<div style='display:grid;grid-template-columns:repeat(%d,16px);gap:3px;justify-content:center;margin-top:6px'>" % nc + "".join(
                     _cell(n) for n in cells) + "</div>"
                 if o:
-                    nxt = ""
-                    if o.get("next"):
-                        nxt = "<div class='sub'>Add next (up to %s pts this patch): %s</div>" % (o["patchCap"], e(", ".join(
-                            ", ".join("%s +%s%s" % (x.get("name"), x.get("value"), "%" if x.get("percent") else "") for x in nn.get("effects") or []) + " (%s pt)" % nn["cost"]
-                            for nn in o["next"])))
                     grid += ("<div class='sub'>Start gold &middot; Keep cyan &middot; <span style='color:#4cc46a'>Add (Green)</span> &middot; <span style='color:#e05252'>Remove (Red)</span></div>"
-                             "<div><b>Stat-Optimized Respec</b> <span class='sub'>&middot; %s &middot; %s</span><br>%s</div>%s" % (
-                                 e(o.get("className") or ""), e(o.get("goalLabel") or "balanced"), e(o.get("summary") or ""), nxt))
+                             "<div><b>Stat-Optimized Respec</b> <span class='sub'>&middot; %s &middot; %s</span><br>%s</div>" % (
+                                 e(o.get("className") or ""), e(o.get("goalLabel") or "balanced"), e(o.get("summary") or "")))
                 else:
                     grid += "<div class='sub'>Opened nodes shown from the NotMeter layout.</div>"
         else:
