@@ -278,6 +278,18 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .tslot{margin-top:5px}
 .tslot small{display:block;color:#8b98ad;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}
 .tstats{font-size:11px;color:#9aa7bb;margin-top:2px}
+.upd{display:flex;align-items:center;gap:6px;margin-left:8px}
+.vpill{font-size:11px;color:var(--dim);border:1px solid var(--line2);border-radius:999px;padding:2px 8px;letter-spacing:.04em}
+.updchk{font-size:11px;color:#9aa7bb;background:transparent;border:1px solid transparent;border-radius:7px;padding:3px 7px;cursor:pointer}
+.updchk:hover{border-color:var(--line2);color:var(--gold)}
+.updbanner{display:flex;align-items:center;justify-content:center;gap:14px;padding:8px 16px;background:linear-gradient(90deg,#2a2210,#3a2f14);border-bottom:1px solid #6b5726;color:var(--gold2);font-size:13px}
+.updbanner button{background:var(--gold);color:#1a1406;border:0;border-radius:8px;padding:6px 12px;font-weight:600;cursor:pointer}
+.updbanner .later{background:transparent;color:#c9b98a;border:1px solid #6b5726;font-weight:400}
+.stigmax{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:10px 12px;border:1px solid #5a4a26;border-radius:10px;background:#161a12;cursor:pointer;user-select:none}
+.stigmax input{width:18px;height:18px;accent-color:#e8c477;cursor:pointer}
+.stigmax b{color:var(--gold2)}
+.stigmax .sub{display:block;color:var(--dim);font-size:12px;margin-top:2px}
+.stigmax.warn{border-color:#a8742a;background:#241a0e}
 </style>
 </head>
 <body>
@@ -296,7 +308,12 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   </form>
   <button class="btn nm" id="btnNotMeter" type="button" title="Paste a NotMeter share code (NMCHAR1. - NMCHAR5.) or drop a decoded NotMeter JSON">Import NotMeter Code (NMCHAR5.)</button>
   <div class="spacer"></div>
+  <div class="upd" id="updBox">
+    <span class="vpill" id="verPill" title="Installed version">v&hellip;</span>
+    <button class="updchk" id="btnCheckUpdate" type="button" title="Check for updates">Check updates</button>
+  </div>
 </header>
+<div class="updbanner" id="updateBanner" style="display:none"></div>
 <div class="layout">
   <aside class="side">
     <h3>Saved on this PC</h3>

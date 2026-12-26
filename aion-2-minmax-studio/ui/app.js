@@ -250,7 +250,15 @@ function renderSkills(d){
   const sk = d.snapshot.skills;
   const row = (s, a)=>'<tr><td>'+esc(s.name)+(s.category!=='Passive' && !s.equipped?' <span class="muted">(not equipped)</span>':'')+'</td><td class="num">Lv.'+esc(s.level)+'</td><td class="num">'+(a!=null?'Lv.'+a:'\u2014')+'</td></tr>';
   const stig = sk.filter(s=>s.category==='Dp').map(s=>row(s, st[s.name]?st[s.name].avgLv:null)).join('');
-  return '<div class="note" style="margin-bottom:12px">\u26a0 PlayNC\'s public API sometimes under-reports Stigma levels (for example showing Lv. 1\u201311 when the stigma is Lv. 20 in-game). If yours are already maxed, use <b>Already Maxed</b> on the roadmap card \u2014 it stays checked across live refreshes.</div>'
+  const sm = d.stigmaMax || {checked:false, active:false};
+  let stigBox;
+  if(sm.needsReconfirm){
+    stigBox = '<label class="stigmax warn"><input type="checkbox" id="allStigmasMaxed"><span><b>All Stigmas Maxed (Lv. 20)</b><span class="sub">A new Aion 2 stigma patch ('+esc(sm.currentPatch)+') arrived since you last confirmed (patch '+esc(sm.patch||'?')+'). Tick again to re-confirm.</span></span></label>';
+  } else {
+    stigBox = '<label class="stigmax"><input type="checkbox" id="allStigmasMaxed"'+(sm.active?' checked':'')+'><span><b>All Stigmas Maxed (Lv. 20)</b><span class="sub">'+(sm.active?'On \u2014 every stigma counts as Lv. 20 and stigma leveling steps are cleared. Stays on across refreshes, NotMeter imports and app updates until the next stigma patch.':'One click marks every stigma as Lv. 20 and clears stigma leveling steps. Saved to this character.')+'</span></span></label>';
+  }
+  return stigBox
+  + '<div class="note" style="margin-bottom:12px">\u26a0 PlayNC\'s public API sometimes under-reports Stigma levels (for example showing Lv. 1\u201311 when the stigma is Lv. 20 in-game). If yours are already maxed, tick <b>All Stigmas Maxed (Lv. 20)</b> above \u2014 it stays checked across live refreshes.</div>'
   + '<div class="grid2"><div class="panel"><h3>Stigmas</h3><table><tr><th>Stigma</th><th class="num">You (API)</th><th class="num">Top avg</th></tr>'+stig+'</table></div>'
   + '<div class="panel"><h3>Active skills</h3><table><tr><th>Skill</th><th class="num">You</th><th class="num">Top avg</th></tr>'+sk.filter(s=>s.category==='Active').map(s=>row(s, avg[s.name])).join('')+'</table>'
   + '<h3 style="margin-top:14px">Passive skills</h3><table><tr><th>Skill</th><th class="num">You</th><th class="num">Top avg</th></tr>'+sk.filter(s=>s.category==='Passive').map(s=>row(s, avg[s.name])).join('')+'</table></div></div>';
@@ -364,12 +372,94 @@ function render(){
   dash.querySelectorAll('.tab').forEach(el=>el.onclick = ()=>{ state.tab = el.dataset.tab; render(); });
   dash.querySelectorAll('[data-done]').forEach(el=>el.onclick = ()=>setOverride(el.dataset.done, true, el.dataset.title));
   dash.querySelectorAll('[data-undo]').forEach(el=>el.onclick = ()=>setOverride(el.dataset.undo, false));
+  const smBox = $('#allStigmasMaxed');
+  if(smBox) smBox.onchange = ()=>setStigmasMaxed(smBox.checked);
   if(openBoards.length) dash.querySelectorAll('details.dboard').forEach(dt=>{ const b=dt.querySelector('summary b'); if(b && openBoards.includes(b.textContent)) dt.open = true; });
   if(closedCards.length) dash.querySelectorAll('.card').forEach(cd=>{ const dt=cd.querySelector('details.cfold'); if(dt && closedCards.includes(cd.dataset.id)) dt.open = false; });
 }
 
+async function setStigmasMaxed(on){
+  const s = state.data.snapshot;
+  try{
+    const d = await api('/api/stigmas-maxed', {method:'POST', headers:JSONH, body:JSON.stringify({region:s.region, serverId:s.serverId, name:s.name, allStigmasMaxed:on, goals:state.goals})});
+    d.progress = state.data.progress; d.firstSync = state.data.firstSync;
+    state.data = d; state.goals = d.goals || [];
+    render();
+    toast(on ? 'All stigmas marked maxed (Lv. 20) — saved to this character.' : 'All Stigmas Maxed turned off — stigma levels are back to the reported values.');
+  }catch(e){ toast(e.message, true); render(); }
+}
+
+async function loadLastCharacter(){
+  try{
+    const st = await api('/api/state');
+    const k = st.lastCharacterKey;
+    if(!k || !k.name || state.data) return;
+    loading(true, 'Opening your last character…');
+    try{
+      const d = await api('/api/import-notmeter', {method:'POST', headers:JSONH, body:JSON.stringify({recompute:true, region:k.region, serverId:k.serverId, name:k.name})});
+      if(!state.data){
+        state.data = d; state.goals = d.goals || [];
+        state.current = {region:d.snapshot.region, serverId:d.snapshot.serverId, name:d.snapshot.name, characterId:d.snapshot.characterId};
+        render(); loadProfiles();
+      }
+    }catch(e){ /* no saved snapshot; leave the welcome screen */ }
+    loading(false);
+  }catch(e){ /* ignore */ }
+}
+
+// ---------------------------------------------------------------------------
+// In-app updates
+// ---------------------------------------------------------------------------
+function showUpdateBanner(u){
+  const b = $('#updateBanner');
+  b.style.display = 'flex';
+  b.innerHTML = '<span>Update v'+esc(u.latestVersion)+' available</span><button type="button" id="btnApplyUpdate">Update &amp; Restart</button><button type="button" class="later" id="btnLaterUpdate">Later</button>';
+  $('#btnLaterUpdate').onclick = ()=>{ b.style.display='none'; };
+  $('#btnApplyUpdate').onclick = ()=>applyUpdate(u);
+}
+
+async function checkUpdates(manual){
+  try{
+    const u = await api('/api/update-check');
+    if(u.currentVersion) $('#verPill').textContent = 'v'+u.currentVersion;
+    if(u.updateAvailable){ showUpdateBanner(u); if(manual) toast('Update v'+u.latestVersion+' is available.'); }
+    else if(manual) toast(u.offline ? 'Could not check for updates right now (offline?).' : 'You are on the latest version (v'+u.currentVersion+').');
+  }catch(e){ if(manual) toast('Could not check for updates right now.', true); }
+}
+
+async function applyUpdate(u){
+  const btn = $('#btnApplyUpdate');
+  if(btn){ btn.disabled = true; btn.textContent = 'Updating...'; }
+  try{
+    await api('/api/apply-update', {method:'POST', headers:JSONH, body:JSON.stringify({})});
+  }catch(e){
+    if(btn){ btn.disabled = false; btn.textContent = 'Update & Restart'; }
+    toast(e.message, true); return;
+  }
+  const want = u.latestVersion;
+  const started = Date.now();
+  let sawDown = false;
+  const poll = async ()=>{
+    try{
+      const r = await fetch('/api/health', {cache:'no-store'});
+      const h = await r.json();
+      if(h && h.ok && (h.version === want || (sawDown && h.version !== u.currentVersion))){
+        location.reload(); return;
+      }
+    }catch(e){ sawDown = true; }
+    if(Date.now()-started > 60000){ toast('The update was installed. Please reopen the app.', true); return; }
+    setTimeout(poll, 500);
+  };
+  setTimeout(poll, 1200);
+}
+
+$('#btnCheckUpdate').onclick = ()=>checkUpdates(true);
+fetch('/api/health').then(r=>r.json()).then(h=>{ if(h && h.version) $('#verPill').textContent = 'v'+h.version; }).catch(()=>{});
+checkUpdates(false);
+
 loadProfiles();
 wireNotMeter();
+loadLastCharacter();
 
 
 // ---------------------------------------------------------------------------

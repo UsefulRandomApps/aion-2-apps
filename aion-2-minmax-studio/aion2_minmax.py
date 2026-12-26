@@ -29,6 +29,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 
+def _early_profiles_dir():
+    override = os.environ.get("AION2_PROFILES_DIR")
+    if override:
+        return Path(override).expanduser()
+    if os.name == "nt":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+        return base / "Aion2_MinMax_Studio" / "profiles"
+    return Path.home() / ".local" / "share" / "Aion2_MinMax_Studio" / "profiles"
+
+
 def _guard_stdio():
     """pythonw.exe on Windows sets sys.stdout/sys.stderr to None; redirect them so
     print() and request logging never raise AttributeError."""
@@ -37,7 +47,7 @@ def _guard_stdio():
     stream = None
     try:
         base = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
-        logdir = base / "profiles"
+        logdir = _early_profiles_dir()
         logdir.mkdir(parents=True, exist_ok=True)
         stream = open(logdir / "app.log", "a", encoding="utf-8", buffering=1)
     except Exception:
@@ -59,7 +69,13 @@ def _guard_stdio():
 _guard_stdio()
 
 APP_NAME = "Aion 2 Min-Max Studio"
-VERSION = "1.3.0"
+VERSION = "1.2.0"
+APP_VERSION = VERSION
+GITHUB_REPO = "UsefulRandomApps/aion-2-apps"
+# Bump this when an Aion 2 patch changes stigmas; users who ticked "All Stigmas Maxed"
+# on an older stigma patch are then asked to re-confirm with one click.
+STIGMA_PATCH_VERSION = "2026-12"
+STIGMA_MAX_LEVEL = 20
 
 if getattr(sys, "frozen", False):
     RES_DIR = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
@@ -70,7 +86,45 @@ else:
 
 DATA_FILE = RES_DIR / "data" / "benchmarks.json"
 UI_FILE = RES_DIR / "ui" / "index.html"
-PROFILE_DIR = BASE_DIR / "profiles"
+LEGACY_PROFILE_DIR = BASE_DIR / "profiles"
+
+
+def default_profiles_dir():
+    """Persistent per-user data folder, outside the app folder, so updates and fresh
+    unzipped copies never lose saved characters. AION2_PROFILES_DIR overrides it."""
+    override = os.environ.get("AION2_PROFILES_DIR")
+    if override:
+        return Path(override).expanduser()
+    if os.name == "nt":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+        return base / "Aion2_MinMax_Studio" / "profiles"
+    return Path.home() / ".local" / "share" / "Aion2_MinMax_Studio" / "profiles"
+
+
+def migrate_legacy_profiles(target, legacy=None):
+    """Copy saved profiles from the old <app>/profiles folder into the persistent folder
+    (never overwriting anything already there, never deleting the originals)."""
+    legacy = Path(legacy) if legacy else LEGACY_PROFILE_DIR
+    moved = []
+    try:
+        if not legacy.exists() or legacy.resolve() == Path(target).resolve():
+            return moved
+        Path(target).mkdir(parents=True, exist_ok=True)
+        for f in sorted(legacy.glob("*.json")):
+            if f.name.startswith("_") or not f.is_file():
+                continue
+            dest = Path(target) / f.name
+            if dest.exists():
+                continue
+            shutil.copy2(f, dest)
+            moved.append(f.name)
+    except Exception:
+        pass
+    return moved
+
+
+PROFILE_DIR = default_profiles_dir()
+STATE_FILE_NAME = "_state.json"
 BROWSER_PROFILE_DIR = BASE_DIR / ".appwindow"
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Aion2MinMaxStudio/" + VERSION
@@ -590,8 +644,10 @@ def list_profiles():
     out = []
     if PROFILE_DIR.exists():
         for f in PROFILE_DIR.glob("*.json"):
+            if f.name.startswith("_"):
+                continue
             d = load_profile(f)
-            if not d:
+            if not d or not d.get("name"):
                 continue
             hist = d.get("history") or []
             last = hist[-1] if hist else {}
@@ -605,6 +661,110 @@ def list_profiles():
             })
     out.sort(key=lambda x: x.get("updatedAt") or "", reverse=True)
     return out
+
+
+STATE_LOCK = threading.RLock()
+
+
+def load_state():
+    d = load_profile(PROFILE_DIR / STATE_FILE_NAME)
+    return d if isinstance(d, dict) else {}
+
+
+def save_state(**changes):
+    with STATE_LOCK:
+        st = load_state()
+        st.update(changes)
+        try:
+            PROFILE_DIR.mkdir(parents=True, exist_ok=True)
+            save_profile(PROFILE_DIR / STATE_FILE_NAME, st)
+        except Exception:
+            pass
+        return st
+
+
+def character_key(region, server_id, name):
+    return {"region": region, "serverId": server_id, "name": name}
+
+
+def remember_character(region, server_id, name, goals=None):
+    changes = {"lastCharacterKey": character_key(region, server_id, name), "lastViewedAt": now_iso()}
+    if goals is not None:
+        changes["goals"] = list(goals)
+    save_state(**changes)
+
+
+def app_state():
+    st = load_state()
+    last = st.get("lastCharacterKey")
+    if isinstance(last, dict) and last.get("name"):
+        _, prof = find_profile((last.get("region") or "nae").lower(), last.get("serverId"), last.get("name"))
+        if not prof or not prof.get("history"):
+            last = None
+    else:
+        last = None
+    if last is None:
+        # fall back to the most recently updated saved character
+        profs = [x for x in list_profiles() if x.get("snapshots")]
+        if profs:
+            last = character_key(profs[0]["region"], profs[0]["serverId"], profs[0]["name"])
+    return {"ok": True, "version": VERSION, "lastCharacterKey": last, "goals": st.get("goals") or [],
+            "stigmaPatchVersion": STIGMA_PATCH_VERSION}
+
+
+# --------------------------------------------------------------------------
+# All Stigmas Maxed (Lv. 20) toggle
+# --------------------------------------------------------------------------
+def stigma_max_status(prof):
+    ovs = (prof or {}).get("overrides") or {}
+    checked = bool(ovs.get("allStigmasMaxed"))
+    patch = ovs.get("allStigmasMaxedPatch")
+    active = checked and patch == STIGMA_PATCH_VERSION
+    return {"checked": checked, "active": active, "patch": patch,
+            "currentPatch": STIGMA_PATCH_VERSION,
+            "needsReconfirm": checked and patch != STIGMA_PATCH_VERSION,
+            "maxLevel": STIGMA_MAX_LEVEL}
+
+
+def apply_stigma_max(snap, prof):
+    """Return a snapshot view where every stigma is treated as Lv. 20 when the toggle is
+    active for the current stigma patch. The saved history itself is never modified."""
+    status = stigma_max_status(prof)
+    if not status["active"]:
+        return snap, status
+    view = json.loads(json.dumps(snap))
+    view["_stigmasMaxed"] = True
+    for sk in view.get("skills") or []:
+        if sk.get("category") == "Dp":
+            sk["apiLevel"] = sk.get("level")
+            if (sk.get("level") or 0) < STIGMA_MAX_LEVEL:
+                sk["level"] = STIGMA_MAX_LEVEL
+            sk["maxedByToggle"] = True
+    return view, status
+
+
+def set_stigmas_maxed(body):
+    region = (body.get("region") or "nae").lower()
+    server_id = body.get("serverId")
+    name = body.get("name")
+    if not (server_id and name):
+        raise ApiError("Missing character.", 400)
+    on = bool(body.get("allStigmasMaxed", True))
+    with PROFILE_LOCK:
+        path, prof = find_profile(region, server_id, name)
+        if not prof:
+            raise ApiError("Analyze this character first.", 404)
+        ovs = prof.get("overrides") or {}
+        if on:
+            ovs["allStigmasMaxed"] = True
+            ovs["allStigmasMaxedPatch"] = STIGMA_PATCH_VERSION
+            ovs["allStigmasMaxedAt"] = now_iso()
+        else:
+            for k in ("allStigmasMaxed", "allStigmasMaxedPatch", "allStigmasMaxedAt"):
+                ovs.pop(k, None)
+        prof["overrides"] = ovs
+        save_profile(path, prof)
+    return recompute_saved({"region": region, "serverId": server_id, "name": name, "goals": body.get("goals")})
 
 
 # --------------------------------------------------------------------------
@@ -980,6 +1140,7 @@ def build_candidates(snap, bench):
     # ---- stigmas ----
     stig = (bench or {}).get("stigmaAvgLevels") or {}
     dp = {s["name"]: s for s in snap["skills"] if s["category"] == "Dp"}
+    stigmas_maxed = bool(snap.get("_stigmasMaxed"))
     for name, sb in stig.items():
         s = dp.get(name)
         cur = s["level"] if s else 0
@@ -987,6 +1148,8 @@ def build_candidates(snap, bench):
         target = int(round(avg))
         if cur >= target or target <= 0:
             continue
+        if stigmas_maxed:
+            continue  # "All Stigmas Maxed (Lv. 20)" is ticked for this stigma patch
         if sb.get("pct") is not None and sb.get("pct") < 50:
             continue  # niche stigma for this class's top players
         cands.append({
@@ -1250,11 +1413,13 @@ def analyze(body, record=True):
         history = prof.get("history") or []
         prev = history[-1] if history else None
         overrides = prof.get("overrides") or {}
+        raw_snap = snap
+        snap, stigma_status = apply_stigma_max(raw_snap, prof)
         roadmap, manual_done, goals = compute_roadmap(snap, bench, goals, overrides)
         open_ids_all, _, _ = compute_roadmap(snap, bench, [], {})
         newly_api = completed_from_history(prev, snap, bench)
         if record:
-            history.append(snap)
+            history.append(raw_snap)
             prof["history"] = history[-40:]
         prof.update({"characterId": cid, "serverName": snap.get("serverName"), "className": snap.get("className"),
                      "profileImage": snap.get("profileImage"), "goals": goals, "overrides": overrides,
@@ -1264,8 +1429,11 @@ def analyze(body, record=True):
     diff = diff_snapshots(prev, snap, [], [], {}) if prev else None
     if diff is not None:
         diff["newlyCompleted"] = newly_api
-    return assemble_result(snap, bench, bench_note, goals, roadmap, manual_done, overrides, diff,
-                           prev is None, snap_count, path)
+    remember_character(region, snap.get("serverId"), snap["name"], goals)
+    res = assemble_result(snap, bench, bench_note, goals, roadmap, manual_done, overrides, diff,
+                          prev is None, snap_count, path)
+    res["stigmaMax"] = stigma_status
+    return res
 
 
 def assemble_result(snap, bench, bench_note, goals, roadmap, manual_done, overrides, diff,
@@ -1588,6 +1756,7 @@ def recompute_saved(body):
         snap = history[-1]
         prev = history[-2] if len(history) > 1 else None
         overrides = prof.get("overrides") or {}
+        snap, stigma_status = apply_stigma_max(snap, prof)
         bench, bench_note = get_benchmark(snap.get("className"))
         goals = body.get("goals")
         if goals is None:
@@ -1597,8 +1766,12 @@ def recompute_saved(body):
         prof["goals"] = goals
         save_profile(path, prof)
     diff = diff_snapshots(prev, snap, [], [], {}) if prev else None
-    return assemble_result(snap, bench, bench_note, goals, roadmap, manual_done, overrides, diff,
-                           prev is None, len(history), path)
+    if not body.get("noRemember"):
+        remember_character(region, snap.get("serverId"), snap.get("name"), goals)
+    res = assemble_result(snap, bench, bench_note, goals, roadmap, manual_done, overrides, diff,
+                          prev is None, len(history), path)
+    res["stigmaMax"] = stigma_status
+    return res
 
 
 def import_notmeter(body):
@@ -1641,7 +1814,8 @@ def import_notmeter(body):
         history = prof.get("history") or []
         prev = history[-1] if history else None
         overrides = prof.get("overrides") or {}  # manual checkmarks are always kept
-        snap = merge_notmeter(nm, prev)
+        raw_snap = merge_notmeter(nm, prev)
+        snap, stigma_status = apply_stigma_max(raw_snap, prof)
         if cid and not snap.get("characterId"):
             snap["characterId"] = cid
         bench, bench_note = get_benchmark(snap.get("className"))
@@ -1651,7 +1825,7 @@ def import_notmeter(body):
         goals = [g for g in goals if g in GOALS]
         roadmap, manual_done, goals = compute_roadmap(snap, bench, goals, overrides)
         newly = completed_from_history(prev, snap, bench)
-        history.append(snap)
+        history.append(raw_snap)
         prof["history"] = history[-40:]
         prof.update({"serverName": snap.get("serverName") or prof.get("serverName"),
                      "className": snap.get("className") or prof.get("className"),
@@ -1664,8 +1838,10 @@ def import_notmeter(body):
     diff = diff_snapshots(prev, snap, [], [], {}) if prev else None
     if diff is not None:
         diff["newlyCompleted"] = newly
+    remember_character(region, snap.get("serverId"), snap.get("name") or name, goals)
     result = assemble_result(snap, bench, bench_note, goals, roadmap, manual_done, overrides, diff,
                           prev is None, snap_count, path)
+    result["stigmaMax"] = stigma_status
     low = sorted([{"slot": g["slot"], "slotLabel": g["slotLabel"], "name": g["name"],
                    "enchant": g.get("enchant"), "soulRate": g.get("soulRate")}
                   for g in snap["gear"] if g.get("soulRate") is not None and g["soulRate"] < 100
@@ -2583,6 +2759,227 @@ footer{margin-top:30px;color:#66738a;font-size:12px}
 
 
 # --------------------------------------------------------------------------
+# In-app updater (updates app files in place; never touches the .exe, runtime/,
+# or saved profiles, so Windows SmartScreen does not re-trigger)
+# --------------------------------------------------------------------------
+UPDATE_LOCK = threading.Lock()
+ALLOWED_UPDATE_FILES = {"aion2_minmax.py", "README.md"}
+ALLOWED_UPDATE_DIRS = ("ui/", "data/")
+MAX_UPDATE_BYTES = 200 * 1024 * 1024
+LISTEN_PORT = None
+HTTPD = None
+
+
+def parse_version(v):
+    v = str(v or "").strip()
+    if v[:1] in ("v", "V"):
+        v = v[1:]
+    nums = re.findall(r"\d+", v.split("-")[0].split("+")[0])
+    parts = [int(x) for x in nums[:4]]
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts)
+
+
+def is_newer(latest, current):
+    try:
+        return parse_version(latest) > parse_version(current)
+    except Exception:
+        return False
+
+
+def _allowed_download_url(url):
+    try:
+        u = urllib.parse.urlparse(url or "")
+    except Exception:
+        return False
+    if u.scheme != "https":
+        return False
+    host = (u.hostname or "").lower()
+    if host == "github.com":
+        return u.path.startswith("/%s/releases/" % GITHUB_REPO)
+    return host in ("objects.githubusercontent.com", "release-assets.githubusercontent.com",
+                    "github-releases.githubusercontent.com")
+
+
+def _fetch_bytes(url, timeout=20, accept="*/*", limit=MAX_UPDATE_BYTES):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": accept})
+    with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as resp:
+        final = resp.geturl()
+        data = resp.read(limit + 1)
+    if len(data) > limit:
+        raise ApiError("The update download is too large.", 502)
+    return data, final
+
+
+def update_check():
+    out = {"ok": True, "currentVersion": VERSION, "latestVersion": None, "updateAvailable": False,
+           "releaseName": None, "releaseUrl": None, "downloadUrl": None, "notes": None, "offline": False}
+    api_url = os.environ.get("AION2_UPDATE_API") or ("https://api.github.com/repos/%s/releases/latest" % GITHUB_REPO)
+    try:
+        raw, _ = _fetch_bytes(api_url, timeout=5, accept="application/vnd.github+json", limit=4 * 1024 * 1024)
+        rel = json.loads(raw.decode("utf-8"))
+    except Exception as ex:
+        out["offline"] = True
+        out["error"] = "Could not check for updates (%s)." % ex
+        return out
+    tag = rel.get("tag_name") or ""
+    latest = tag[1:] if tag[:1] in ("v", "V") else tag
+    dl = None
+    for a in rel.get("assets") or []:
+        if (a.get("name") or "").lower() == "aion2_minmax_studio.zip":
+            dl = a.get("browser_download_url")
+            break
+    if not dl:
+        for a in rel.get("assets") or []:
+            if (a.get("name") or "").lower().endswith(".zip"):
+                dl = a.get("browser_download_url")
+                break
+    out.update({"latestVersion": latest or None, "releaseName": rel.get("name"),
+                "releaseUrl": rel.get("html_url"), "downloadUrl": dl,
+                "notes": (rel.get("body") or "")[:4000]})
+    out["updateAvailable"] = bool(latest) and is_newer(latest, VERSION) and bool(dl)
+    return out
+
+
+def _safe_member(name):
+    """Map a zip member to a relative app path if it is part of the safe payload."""
+    name = name.replace("\\", "/")
+    if name.startswith("/") or ".." in name.split("/"):
+        return None
+    parts = [x for x in name.split("/") if x not in ("", ".")]
+    if not parts:
+        return None
+    # strip a single top-level folder such as Aion2_MinMax_Studio/
+    if parts[0] not in ALLOWED_UPDATE_FILES and (parts[0] + "/") not in ALLOWED_UPDATE_DIRS and len(parts) > 1:
+        parts = parts[1:]
+    rel = "/".join(parts)
+    if rel in ALLOWED_UPDATE_FILES:
+        return rel
+    if rel.startswith(ALLOWED_UPDATE_DIRS) and len(parts) >= 2 and not rel.endswith("/"):
+        if any(x.startswith(".") for x in parts):
+            return None
+        return rel
+    return None
+
+
+def extract_update_zip(zip_bytes, app_dir=None):
+    """Extract only aion2_minmax.py, ui/*, data/*, README.md into app_dir atomically."""
+    import io
+    import zipfile
+    app_dir = Path(app_dir or BASE_DIR)
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(zip_bytes))
+    except Exception:
+        raise ApiError("The downloaded update is not a valid zip file.", 502)
+    payload = {}
+    for info in zf.infolist():
+        if info.is_dir():
+            continue
+        rel = _safe_member(info.filename)
+        if rel:
+            payload[rel] = zf.read(info)
+    if "aion2_minmax.py" not in payload:
+        raise ApiError("The downloaded update does not contain the app files.", 502)
+    try:
+        compile(payload["aion2_minmax.py"].decode("utf-8"), "aion2_minmax.py", "exec")
+    except Exception:
+        raise ApiError("The downloaded update failed its integrity check.", 502)
+    staging = app_dir / ".update_staging"
+    backup = app_dir / ".update_backup"
+    shutil.rmtree(staging, ignore_errors=True)
+    shutil.rmtree(backup, ignore_errors=True)
+    for rel, data in payload.items():
+        dst = staging / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(data)
+    replaced = []
+    try:
+        for rel in sorted(payload):
+            target = app_dir / rel
+            if target.exists():
+                b = backup / rel
+                b.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(target, b)
+        for rel in sorted(payload):
+            target = app_dir / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(staging / rel, target)
+            replaced.append(rel)
+    except Exception as ex:
+        for rel in replaced:
+            b = backup / rel
+            if b.exists():
+                shutil.copy2(b, app_dir / rel)
+        raise ApiError("Could not write the update (%s). The app folder may be read-only." % ex, 500)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    shutil.rmtree(backup, ignore_errors=True)
+    new_version = None
+    m = re.search(r'^VERSION\s*=\s*"([^"]+)"', payload["aion2_minmax.py"].decode("utf-8", "replace"), re.M)
+    if m:
+        new_version = m.group(1)
+    return {"files": replaced, "newVersion": new_version}
+
+
+def _restart_after_update(delay=0.4):
+    time.sleep(delay)
+    port = LISTEN_PORT or 8742
+    script = str(BASE_DIR / "aion2_minmax.py")
+    exe = sys.executable
+    if os.name == "nt" and exe.lower().endswith("python.exe"):
+        pw = os.path.join(os.path.dirname(exe), "pythonw.exe")
+        if os.path.exists(pw):
+            exe = pw
+    args = [exe, script, "--port", str(port), "--exact-port", "--no-browser", "--wait-port"]
+    kwargs = {"cwd": str(BASE_DIR), "close_fds": True}
+    if os.name == "nt":
+        kwargs["creationflags"] = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    else:
+        kwargs["start_new_session"] = True
+    try:
+        if HTTPD is not None:
+            HTTPD.shutdown()
+    except Exception:
+        pass
+    try:
+        subprocess.Popen(args, **kwargs)
+    except Exception:
+        pass
+    time.sleep(0.2)
+    os._exit(0)
+
+
+def apply_update(body):
+    if not UPDATE_LOCK.acquire(blocking=False):
+        raise ApiError("An update is already in progress.", 409)
+    try:
+        info = update_check()
+        if info.get("offline"):
+            raise ApiError("Could not reach GitHub to download the update. Check your internet connection.", 502)
+        if not info.get("updateAvailable") and not body.get("force"):
+            raise ApiError("You already have the latest version (v%s)." % VERSION, 409)
+        url = info.get("downloadUrl")
+        if not _allowed_download_url(url):
+            raise ApiError("The update download link is not a trusted GitHub release URL.", 502)
+        try:
+            data, final = _fetch_bytes(url, timeout=60)
+        except ApiError:
+            raise
+        except Exception as ex:
+            raise ApiError("Could not download the update (%s)." % ex, 502)
+        if not _allowed_download_url(final):
+            raise ApiError("The update download was redirected to an untrusted location.", 502)
+        res = extract_update_zip(data)
+    finally:
+        UPDATE_LOCK.release()
+    if not body.get("noRestart"):
+        threading.Thread(target=_restart_after_update, daemon=True).start()
+    return {"ok": True, "newVersion": res.get("newVersion") or info.get("latestVersion"),
+            "restarting": not body.get("noRestart"), "files": res["files"]}
+
+
+# --------------------------------------------------------------------------
 # HTTP server
 # --------------------------------------------------------------------------
 class Handler(BaseHTTPRequestHandler):
@@ -2635,7 +3032,11 @@ class Handler(BaseHTTPRequestHandler):
                                       qs.get("serverId", [None])[0])
                 return self._send(200, r)
             if u.path == "/api/profiles":
-                return self._send(200, {"ok": True, "profiles": list_profiles()})
+                return self._send(200, dict(app_state(), profiles=list_profiles()))
+            if u.path == "/api/state":
+                return self._send(200, app_state())
+            if u.path == "/api/update-check":
+                return self._send(200, update_check())
             if u.path == "/api/meta":
                 return self._send(200, {"ok": True, "regions": BENCH["regions"], "gates": BENCH["gates"],
                                         "version": VERSION})
@@ -2659,6 +3060,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, set_override(body))
             if u.path == "/api/goals":
                 return self._send(200, set_goals(body))
+            if u.path == "/api/stigmas-maxed":
+                return self._send(200, set_stigmas_maxed(body))
+            if u.path == "/api/apply-update":
+                return self._send(200, apply_update(body))
             if u.path == "/api/profiles/delete":
                 return self._send(200, delete_profile(body))
             if u.path == "/api/export":
@@ -2737,11 +3142,32 @@ def main():
     ap.add_argument("--port", type=int, default=8742)
     ap.add_argument("--no-browser", action="store_true", help="do not open a window (headless)")
     ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--exact-port", action="store_true", help="bind exactly --port (used after an in-app update)")
+    ap.add_argument("--wait-port", action="store_true", help="retry binding for a few seconds")
     args = ap.parse_args()
     VERBOSE = args.verbose
-    PROFILE_DIR.mkdir(parents=True, exist_ok=True)
-    port = pick_port(args.port)
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    try:
+        PROFILE_DIR.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        pass
+    migrate_legacy_profiles(PROFILE_DIR)
+    global LISTEN_PORT, HTTPD
+    httpd = None
+    if args.exact_port or args.wait_port:
+        deadline = time.time() + 15
+        while httpd is None:
+            try:
+                httpd = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+            except OSError:
+                if time.time() > deadline:
+                    raise
+                time.sleep(0.25)
+        port = args.port
+    else:
+        port = pick_port(args.port)
+        httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    LISTEN_PORT = port
+    HTTPD = httpd
     url = "http://127.0.0.1:%d/" % port
     print("%s %s running at %s" % (APP_NAME, VERSION, url), flush=True)
     proc = None

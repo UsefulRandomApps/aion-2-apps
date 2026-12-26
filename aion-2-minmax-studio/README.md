@@ -15,7 +15,13 @@ No servers, no hosting, no accounts, no extra Python packages. It only makes nor
 3. A clean app window opens (Microsoft Edge or Google Chrome in app mode, no address bar). If neither is installed, it opens in your default browser.
 4. Type a character name, pick the region (NA East, NA West, Europe, Asia, Latin America) and click **Analyze**, or click **Import NotMeter Code (NMCHAR5.)**.
 
-The official Python 3.12 runtime from python.org is bundled in the `runtime` folder, so nothing needs to be installed. The app runs fully locally and saves characters in the `profiles` folder next to it.
+The official Python 3.12 runtime from python.org is bundled in the `runtime` folder, so nothing needs to be installed. The app runs fully locally. Saved characters, checkmarks and settings are stored in your Windows user folder (`%LOCALAPPDATA%\Aion2_MinMax_Studio\profiles`), outside the app folder, so they survive every update. When the app opens it automatically loads the last character you viewed.
+
+## Updates (v1.2.0)
+
+The app checks GitHub for a newer release in the background when it opens. If one is available, a gold banner appears: **Update vX.Y.Z available — Update & Restart**. Click it and the app downloads the release, replaces only its own app files (`aion2_minmax.py`, `ui/`, `data/`, `README.md`) and restarts on the same window. The `.exe` launcher and the bundled `runtime/` are never replaced, so Windows SmartScreen does not ask again, and your saved characters are never touched. You can also click **Check updates** next to the version pill in the top bar at any time.
+
+If you are on v1.1.0 or older, download v1.2.0 once from GitHub and unzip it (SmartScreen may ask one last time). From v1.2.0 onward, updates are one click inside the app. Saved characters from an older `profiles` folder next to the app are copied into the user folder automatically on first start.
 
 ## What it does
 
@@ -24,9 +30,10 @@ The official Python 3.12 runtime from python.org is bundled in the `runtime` fol
 - **#1 → #N upgrade roadmap**: each card shows rank, estimated impact, what you have now vs. the target, and the exact **Where** / **How** to get it (Dragon Lord crafting ladder, dungeon drops, Substance Morph, shops, etc.).
 - **Build goal checkboxes**: Max DPS, Tankiness / Survivability, PvE Hard Mode, PvP. Any combination re-ranks the roadmap, stat priorities, manastone / soulstone and theostone targets.
 - **Hard Mode gates**: progress bars for 220K, 240K, 256.8K (Top-5K median) and the median Combat Power of the top players of the character's own class.
-- **Auto-tracking**: every analysis saves a timestamped snapshot in `profiles/<region>_<serverId>_<name>.json`. **Refresh Live Data** pulls fresh data and shows a **Progress since last sync** banner (CP delta, Item Level delta, changed slots / stones / stigmas / Daevanion, newly completed upgrades). Finished upgrades drop off the roadmap automatically.
+- **Auto-tracking**: every analysis saves a timestamped snapshot in `<region>_<serverId>_<name>.json` in your user profiles folder. **Refresh Live Data** pulls fresh data and shows a **Progress since last sync** banner (CP delta, Item Level delta, changed slots / stones / stigmas / Daevanion, newly completed upgrades). Finished upgrades drop off the roadmap automatically.
 - **Mark Completed / Already Maxed**: every card has a one-click toggle. It is saved in the character's profile JSON and survives live refreshes. Use **Undo** in the "Marked completed by you" section to restore a card.
-- **Stigma note**: PlayNC's public API sometimes under-reports stigma levels. Stigma cards carry a warning; if your stigmas are already Lv. 20 in-game, click **Already Maxed**.
+- **All Stigmas Maxed (Lv. 20)** (v1.2.0): one checkbox at the top of the **Skills & Stigmas** tab marks every stigma as Lv. 20 and clears all stigma leveling steps from the roadmap. It is saved in the character's profile and stays on across PlayNC refreshes, NotMeter imports and app updates. It is tied to the stigma patch it was confirmed on; if a later app version notes a new Aion 2 stigma patch, the checkbox asks you to re-confirm with one click.
+- **Stigma note**: PlayNC's public API sometimes under-reports stigma levels. Stigma cards carry a warning; if your stigmas are already Lv. 20 in-game, tick **All Stigmas Maxed (Lv. 20)** or click **Already Maxed** on a single card.
 - **Daevanion & Titles**: each of the 7 Daevanion boards is a card showing current opened nodes vs the class top-player average and the board cap, with a Pursue First badge on the highest-impact board for the checked goals. Click a card to expand the node grid (available after a NotMeter import). The **Stat-Optimized Daevanion Path** then computes the best connected layout for your class and checked Build Goals using exactly the Daevanion points you have already spent on that board (Common 1 pt, Rare 2 pts, Legend 3 pts, Unique/core 4 pts, Start free). Red borders mark tiles to remove, green borders mark tiles to add, and an **Add next** list suggests where to spend new points, capped at the points available on the current patch. Each board header shows **Using your X pts**. Roadmap guide cards can be collapsed by clicking their header. Titles shows equipped Attack / Defense / Etc titles and collected count vs slot priority and the collection target.
 - **NotMeter paste-import**: click **Import NotMeter Code (NMCHAR5.)** next to the search bar and paste a NotMeter character share code (`NMCHAR1.` to `NMCHAR5.`), or drop / choose a decoded NotMeter JSON file. The code is decoded inside the app window by the bundled Brotli decoder (`ui/brotli_decode.js`), so nothing extra needs to be installed. The decoded JSON is checked (uncompressed length and the first 12 bytes of its SHA-256) and sent to the local `/api/import-notmeter` endpoint. If the optional Python `brotli` package happens to be installed, the endpoint can also decode a share code itself.
   - The import reads the profile, all gear with the exact **Soul Imprint %** of every piece, skills and stigmas, Arcana, all 7 Daevanion boards and the NotMeter character sheet, then merges it with the character's saved profile on this PC.
@@ -52,7 +59,7 @@ Send them `Aion2_MinMax_Studio.zip`. They unzip it and double-click `Aion2_MinMa
 | `Build_Standalone_EXE.bat` | Optional one-click .exe build |
 | `ui/` | The app window interface, including the bundled Brotli decoder for NotMeter share codes |
 | `data/benchmarks.json` | Bundled benchmark, item catalog and acquisition sources |
-| `profiles/` | Saved character snapshots, goals and manual checkmarks |
+| `profiles/` | Empty placeholder. Saved characters now live in `%LOCALAPPDATA%\Aion2_MinMax_Studio\profiles` (older saves there are migrated automatically) |
 
 ## Command line
 

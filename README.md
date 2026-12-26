@@ -33,7 +33,10 @@ After the app opens, type a character name, pick the region, and click **Analyze
 - **Expandable Daevanion boards**: all 7 boards start as Current vs. Optimal cards, and you can click one to expand its node grid after a NotMeter import.
 - **Stat-Optimized Daevanion Path (v1.1.0)**: each expanded board computes the best connected layout for your class and checked Build Goals using exactly the Daevanion points you already spent on that board (Common 1 pt, Rare 2 pts, Legend 3 pts, Unique core 4 pts, Start free). Red borders = remove, green borders = add, plus an **Add next** list for new points capped at what the current patch makes available. Roadmap guide cards can be collapsed by clicking their header.
 - **Titles comparison**: collected titles vs. the collection target, plus your equipped Attack, Defense, and Etc titles with slot priority for your goal.
-- **100% local and read-only**: the app runs on your PC, saves characters only in its own `profiles` folder, and never touches the game client or anti-cheat.
+- **1-click in-app auto-updater (v1.2.0)**: the app checks GitHub for new releases when it opens and shows a gold **Update vX.Y.Z available — Update & Restart** banner. One click updates the app files in place and restarts it. The `.exe` and bundled runtime are never replaced, so Windows SmartScreen does not ask again. (Upgrading from v1.1.0 or older needs one last manual download.)
+- **Persistent saved characters (v1.2.0)**: characters, checkmarks, and settings are saved in your Windows user folder (`%LOCALAPPDATA%\Aion2_MinMax_Studio\profiles`), so they survive updates, and the app automatically reopens the last character you viewed.
+- **All Stigmas Maxed (Lv. 20) checkbox (v1.2.0)**: one click on the Skills & Stigmas tab marks every stigma as Lv. 20 and clears stigma leveling steps. It stays on across refreshes, NotMeter imports, and updates until a new Aion 2 stigma patch, when it asks you to re-confirm once.
+- **100% local and read-only**: the app runs on your PC, saves characters only in your own user folder, and never touches the game client or anti-cheat.
 
 ## Files
 
