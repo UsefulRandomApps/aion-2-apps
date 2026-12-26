@@ -1,0 +1,5111 @@
+{
+ "generatedAt": "2026-12-26",
+ "sourceResearch": "aion2_minmax_research.json (PlayNC Aion 2 Global API + aion2tierlist.com/builds/templar, Dec 26 2026)",
+ "api": {
+  "searchEndpoint": "https://api-search.plaync.com/aion2global/search/v2/character",
+  "searchParams": {
+   "keyword": "<character_name>",
+   "region": "nae | naw | eu | asia | la",
+   "localeInfo": "en-US",
+   "page": 1,
+   "size": 40
+  },
+  "characterInfoEndpoint": "https://aion2.plaync.com/api/character/info",
+  "characterEquipmentEndpoint": "https://aion2.plaync.com/api/character/equipment",
+  "itemDetailEndpoint": "https://aion2.plaync.com/api/character/equipment/item",
+  "characterParams": {
+   "region": "nae",
+   "characterId": "<characterId from search>",
+   "serverId": 2101,
+   "lang": "en"
+  },
+  "itemDetailExtraParams": [
+   "id",
+   "enchantLevel",
+   "exceedLevel",
+   "slotPos"
+  ],
+  "notes": "characterId from search is already percent-encoded; pass it through unchanged. Item detail returns mainStats, subStats, magicStoneStat (manastones/soulstones), godStoneStat (theostones), sources, level (item level), gradeName, maxEnchantLevel, maxExceedEnchantLevel."
+ },
+ "regions": [
+  {
+   "id": "nae",
+   "name": "NA East"
+  },
+  {
+   "id": "naw",
+   "name": "NA West"
+  },
+  {
+   "id": "eu",
+   "name": "Europe"
+  },
+  {
+   "id": "asia",
+   "name": "Asia"
+  },
+  {
+   "id": "la",
+   "name": "Latin America"
+  }
+ ],
+ "templar": {
+  "className": "Templar",
+  "source": "aion2tierlist.com/builds/templar + PlayNC Global API (Dec 26, 2026)",
+  "sampleSize": 82,
+  "combatPowerRange": [
+   320489,
+   364801
+  ],
+  "combatPowerMedian": 331798,
+  "topGlobalLiveCp": 370505,
+  "topNaEastCp": 343018,
+  "top5000MedianCp": 256855,
+  "avgItemLevel": 3929,
+  "bisGear": {
+   "MainHand": {
+    "item": "Splendent Noble Dragon Lord Longsword",
+    "adoptionPct": 38,
+    "avgEnchant": 19.1,
+    "alts": [
+     "Splendent Horned Dragon Lord Longsword (37%)",
+     "Splendent Ebony Dragon Lord Longsword (17%)"
+    ]
+   },
+   "OffHand": {
+    "item": "Splendent Ebony Dragon Lord Guard",
+    "adoptionPct": 65,
+    "avgEnchant": 16.6
+   },
+   "Helm": {
+    "item": "Nuakum Helm",
+    "adoptionPct": 40,
+    "avgEnchant": 15.5,
+    "alts": [
+     "Splendent Wise Dragon Lord Helm (38%)"
+    ]
+   },
+   "Pauldrons": {
+    "item": "Ancient Spirit Pauldrons",
+    "adoptionPct": 30,
+    "avgEnchant": 17.2,
+    "alts": [
+     "Splendent Ebony Dragon Lord Pauldrons (23%)"
+    ]
+   },
+   "Chest": {
+    "item": "Ancient Spirit Breastplate",
+    "adoptionPct": 35,
+    "avgEnchant": 17.4,
+    "alts": [
+     "Splendent Wise Dragon Lord Breastplate (22%)"
+    ]
+   },
+   "Legs": {
+    "item": "Nuakum Greaves",
+    "adoptionPct": 40,
+    "avgEnchant": 15.9,
+    "alts": [
+     "Splendent Wise Dragon Lord Greaves (33%)"
+    ]
+   },
+   "Gloves": {
+    "item": "Splendent Ebony Dragon Lord Gloves",
+    "adoptionPct": 51,
+    "avgEnchant": 14.9,
+    "alts": [
+     "Nuakum Gloves (30%)"
+    ]
+   },
+   "Boots": {
+    "item": "Nuakum Boots",
+    "adoptionPct": 43,
+    "avgEnchant": 14.8,
+    "alts": [
+     "Splendent Wise Dragon Lord Boots (34%)"
+    ]
+   },
+   "Cloak": {
+    "item": "Splendent Ebony Dragon Lord Cloak",
+    "adoptionPct": 50,
+    "avgEnchant": 15,
+    "alts": [
+     "Nuakum Cloak (35%)"
+    ]
+   },
+   "Belt": {
+    "item": "Noble Belt",
+    "adoptionPct": 95,
+    "avgEnchant": 9.4
+   },
+   "Necklace": {
+    "item": "Splendent Ebony Dragon Lord Necklace",
+    "adoptionPct": 91,
+    "avgEnchant": 15
+   },
+   "Earrings": {
+    "item": "Splendent Ebony Dragon Lord Earrings",
+    "adoptionPct": 87,
+    "avgEnchant": 15
+   },
+   "Rings": {
+    "item": "Splendent Ebony Dragon Lord Ring",
+    "adoptionPct": 96,
+    "avgEnchant": 15
+   },
+   "Bracelets": {
+    "item": "Ludra's Bracelet",
+    "adoptionPct": 98,
+    "avgEnchant": 15,
+    "alts": [
+     "Abyssal Bracelet (22%)"
+    ]
+   },
+   "Amulet": {
+    "item": "Revelation Amulet",
+    "adoptionPct": 89,
+    "avgEnchant": 9.1
+   },
+   "Runes": {
+    "item": "Clash Rune",
+    "adoptionPct": 93,
+    "avgEnchant": 5.5
+   },
+   "Arcana": {
+    "item": "Punishment Set (Scales 85%, Bell 83%, Mirror 73%)",
+    "avgEnchant": 4.9
+   },
+   "Wings": {
+    "item": "Abyssal Waves Wings",
+    "adoptionPct": 77
+   }
+  },
+  "manastones": {
+   "weapon": [
+    [
+     "Attack",
+     "+10",
+     24
+    ],
+    [
+     "Accuracy Bonus",
+     "+7",
+     10
+    ],
+    [
+     "Critical Hit",
+     "+15",
+     9
+    ],
+    [
+     "HP",
+     "+50",
+     9
+    ],
+    [
+     "Defense",
+     "+30",
+     8
+    ],
+    [
+     "Evasion Bonus",
+     "+7",
+     8
+    ],
+    [
+     "Critical Hit Resist",
+     "+10",
+     7
+    ],
+    [
+     "MP",
+     "+30",
+     7
+    ]
+   ],
+   "armor": [
+    [
+     "Attack",
+     "+10",
+     21
+    ],
+    [
+     "Accuracy Bonus",
+     "+10",
+     12
+    ],
+    [
+     "Critical Hit",
+     "+7",
+     11
+    ],
+    [
+     "HP",
+     "+100",
+     9
+    ],
+    [
+     "MP",
+     "+30",
+     9
+    ],
+    [
+     "Block",
+     "+10",
+     8
+    ],
+    [
+     "Critical Hit Resist",
+     "+7",
+     7
+    ],
+    [
+     "Defense",
+     "+30",
+     7
+    ]
+   ],
+   "accessory": [
+    [
+     "Attack",
+     "+10",
+     23
+    ],
+    [
+     "Critical Hit",
+     "+15",
+     12
+    ],
+    [
+     "Accuracy Bonus",
+     "+7",
+     11
+    ],
+    [
+     "HP",
+     "+100",
+     10
+    ],
+    [
+     "Block",
+     "+10",
+     9
+    ],
+    [
+     "MP",
+     "+30",
+     7
+    ],
+    [
+     "Defense",
+     "+50",
+     6
+    ],
+    [
+     "Critical Hit Resist",
+     "+10",
+     6
+    ]
+   ]
+  },
+  "theostones": [
+   {
+    "name": "Theostone: Khrudgelmir's Silence",
+    "pct": 34,
+    "effect": "Has a 3% chance to inflict Seal for 4s on attack"
+   },
+   {
+    "name": "Theostone: Traufnir's Courage",
+    "pct": 26,
+    "effect": "Has a 1% chance to deal 10000 Fire damage to a single target on attack"
+   },
+   {
+    "name": "Theostone: Vidar's Dignity",
+    "pct": 23,
+    "effect": "Has a 2% chance to inflict Paralyze for 3s on attack"
+   },
+   {
+    "name": "Theostone: Perion's Tragedy",
+    "pct": 22,
+    "effect": "Has a 3% chance to inflict Seal for 3s on attack"
+   },
+   {
+    "name": "Theostone: Nua's Scheme",
+    "pct": 19,
+    "effect": "Has a 2% chance to inflict Paralyze for 2s on attack"
+   },
+   {
+    "name": "Theostone: Fasimedes's Dignity",
+    "pct": 12,
+    "effect": "Has a 3% chance to inflict Stun for 2s on attack"
+   }
+  ],
+  "activeSkills": {
+   "Judgment": 21.2,
+   "Pummel": 19.6,
+   "Vicious Strike": 19,
+   "Punishment": 18.9,
+   "Annihilate": 16.4,
+   "Warding Strike": 16.3,
+   "Shield Smite": 14.4,
+   "Shield Rush": 13.3,
+   "Poach": 12.8,
+   "Debilitating Smash": 10.1,
+   "Flash Rampage": 8.3
+  },
+  "passiveSkills": {
+   "Fury": 24.8,
+   "Impact Hit": 22.3,
+   "Insulting Roar": 21.6,
+   "Ironclad Defense": 17,
+   "Punishing Benediction": 16,
+   "Enhance Health": 15.8,
+   "Block Pain": 14.5,
+   "Survival Willpower": 13.1,
+   "Guarding Seal": 9.2,
+   "Warding Shield": 7.3
+  },
+  "daevanionAvgNodes": {
+   "Nezekan": 61,
+   "Zikel": 62,
+   "Vaizel": 61,
+   "Triniel": 76,
+   "Ariel": 112,
+   "Azphel": 71,
+   "Marchutan": 43
+  },
+  "stigmaAvgLevels": {
+   "Battlefield Banner": {
+    "pct": 98,
+    "avgLv": 19.3
+   },
+   "Doom Shield": {
+    "pct": 100,
+    "avgLv": 18
+   },
+   "Noble Armor": {
+    "pct": 100,
+    "avgLv": 18
+   },
+   "Shield of Protection": {
+    "pct": 100,
+    "avgLv": 17.4
+   },
+   "Taunt": {
+    "pct": 96,
+    "avgLv": 16.2
+   },
+   "Empyrean Lord's Punishment": {
+    "pct": 70,
+    "avgLv": 9.2
+   }
+  },
+  "stigmaOther": {
+   "Nezekan's Shield": {
+    "pct": 78,
+    "avgLv": 6.3
+   },
+   "Second Skin": {
+    "pct": 65,
+    "avgLv": 2.3
+   },
+   "Grapple": {
+    "pct": 57,
+    "avgLv": 2.6
+   }
+  },
+  "wings": [
+   [
+    "Abyssal Waves Wings",
+    77
+   ],
+   [
+    "Talisra Wings",
+    11
+   ],
+   [
+    "Dead Ego Wings",
+    5
+   ]
+  ]
+ },
+ "gates": [
+  {
+   "cp": 220000,
+   "label": "220K",
+   "detail": "Cradle of Nihility / Dying Dramata's Nest Hard entry"
+  },
+  {
+   "cp": 240000,
+   "label": "240K",
+   "detail": "Submerged Life Temple Stage 3 entry"
+  },
+  {
+   "cp": 256855,
+   "label": "256.8K",
+   "detail": "Top-5,000 median Combat Power"
+  },
+  {
+   "cp": 331798,
+   "label": "331.8K",
+   "detail": "Top 82 Templar median (peak benchmark)"
+  }
+ ],
+ "dungeonEntryCp": [
+  [
+   "Krao Cave",
+   "Exploration: none / Normal: 40K / Hard: 120K"
+  ],
+  [
+   "Draupnir",
+   "Exploration: 40K / Normal: 40K / Hard: 120K"
+  ],
+  [
+   "Urugugu Canyon",
+   "Exploration: none / Normal: 60K / Hard: 120K"
+  ],
+  [
+   "Vakron Sky Island",
+   "Exploration: 60K / Normal: 60K / Hard: 120K"
+  ],
+  [
+   "Fire Temple",
+   "Exploration: none / Normal: 80K / Hard: 120K"
+  ],
+  [
+   "Ferocious Horn Den",
+   "Exploration: 80K / Normal: 80K / Hard: 120K"
+  ],
+  [
+   "Cradle of Nihility",
+   "Normal: 180K / Hard: 220K"
+  ],
+  [
+   "Dying Dramata's Nest",
+   "Normal: 180K / Hard: 220K"
+  ],
+  [
+   "Submerged Life Temple",
+   "Stage 1: 180K / Stage 2: 210K / Stage 3: 240K"
+  ]
+ ],
+ "itemCatalog": {
+  "Splendent Ebony Dragon Lord Longsword": {
+   "itemLevel": 102,
+   "grade": "Unique",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_WP_SW_0100_T06.png",
+   "slots": [
+    "MainHand"
+   ]
+  },
+  "Nuakum Guard": {
+   "itemLevel": 86,
+   "grade": "Unique",
+   "sources": [
+    "Reward Chest",
+    "Expedition",
+    "Sanctuary"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Weapon_Guarder_L_012.png",
+   "slots": [
+    "SubHand"
+   ]
+  },
+  "Nuakum Breastplate": {
+   "itemLevel": 86,
+   "grade": "Unique",
+   "sources": [
+    "Reward Chest",
+    "Expedition",
+    "Sanctuary"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Equip_AR_L_Idris_01_Torso.png",
+   "slots": [
+    "Torso"
+   ]
+  },
+  "Nuakum Greaves": {
+   "itemLevel": 86,
+   "grade": "Unique",
+   "sources": [
+    "Reward Chest",
+    "Expedition",
+    "Sanctuary"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Equip_AR_L_Idris_01_Pants.png",
+   "slots": [
+    "Pants"
+   ]
+  },
+  "Nuakum Helm": {
+   "itemLevel": 86,
+   "grade": "Unique",
+   "sources": [
+    "Reward Chest",
+    "Expedition",
+    "Sanctuary"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Equip_AR_L_Idris_01_Helmet.png",
+   "slots": [
+    "Helmet"
+   ]
+  },
+  "Durvati Pauldrons": {
+   "itemLevel": 98,
+   "grade": "Unique",
+   "sources": [
+    "Reward Chest",
+    "Expedition",
+    "Sanctuary"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Equip_AR_L_Hugo_01_Shoulder.png",
+   "slots": [
+    "Shoulder"
+   ]
+  },
+  "Nuakum Gloves": {
+   "itemLevel": 86,
+   "grade": "Unique",
+   "sources": [
+    "Reward Chest",
+    "Expedition",
+    "Sanctuary"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Equip_AR_L_Idris_01_Gloves.png",
+   "slots": [
+    "Gloves"
+   ]
+  },
+  "Nuakum Boots": {
+   "itemLevel": 86,
+   "grade": "Unique",
+   "sources": [
+    "Reward Chest",
+    "Expedition",
+    "Sanctuary"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Equip_AR_L_Idris_01_Boots.png",
+   "slots": [
+    "Boots"
+   ]
+  },
+  "Durvati Cloak": {
+   "itemLevel": 98,
+   "grade": "Unique",
+   "sources": [
+    "Reward Chest",
+    "Expedition",
+    "Sanctuary"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Equip_AR_L_Hugo_01_Cape.png",
+   "slots": [
+    "Cape"
+   ]
+  },
+  "Noble Belt": {
+   "itemLevel": 65,
+   "grade": "Unique",
+   "sources": [
+    "Substance Morph"
+   ],
+   "maxEnchant": 10,
+   "maxExceed": null,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Acc_Belt_C_022.png",
+   "slots": [
+    "Belt"
+   ]
+  },
+  "Enraged Kromede Necklace": {
+   "itemLevel": 86,
+   "grade": "Unique",
+   "sources": [
+    "Reward Chest",
+    "Expedition",
+    "Sanctuary"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_ACC_NL_0053.png",
+   "slots": [
+    "Necklace"
+   ]
+  },
+  "Enraged Kromede Earrings": {
+   "itemLevel": 86,
+   "grade": "Unique",
+   "sources": [
+    "Reward Chest",
+    "Expedition",
+    "Sanctuary"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_ACC_ER_0053.png",
+   "slots": [
+    "Earring2"
+   ]
+  },
+  "Afflicted Bakarma Earrings": {
+   "itemLevel": 98,
+   "grade": "Unique",
+   "sources": [
+    "Reward Chest",
+    "Expedition",
+    "Sanctuary"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_ACC_ER_Sun_09.png",
+   "slots": [
+    "Earring1"
+   ]
+  },
+  "Enraged Kromede Ring": {
+   "itemLevel": 86,
+   "grade": "Unique",
+   "sources": [
+    "Reward Chest",
+    "Expedition",
+    "Sanctuary"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_ACC_Ring_0053.png",
+   "slots": [
+    "Ring2",
+    "Ring1"
+   ]
+  },
+  "Abyssal Bracelet": {
+   "itemLevel": 70,
+   "grade": "Unique",
+   "sources": [
+    "Reward Chest",
+    "Sanctuary"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 3,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_ACC_Bracelet_n_02.png",
+   "slots": [
+    "Bracelet1"
+   ]
+  },
+  "Ascension Bracelet": {
+   "itemLevel": 51,
+   "grade": "Unique",
+   "sources": [
+    "Ascension"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": null,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Acc_Bracelet_R_027.png",
+   "slots": [
+    "Bracelet2"
+   ]
+  },
+  "Clash Rune": {
+   "itemLevel": 40,
+   "grade": "Special",
+   "sources": [
+    "Reward Chest",
+    "Quest"
+   ],
+   "maxEnchant": 10,
+   "maxExceed": null,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Acc_Rune_R_002.png",
+   "slots": [
+    "Rune2",
+    "Rune1"
+   ]
+  },
+  "Revelation Amulet": {
+   "itemLevel": 65,
+   "grade": "Unique",
+   "sources": [
+    "Substance Morph"
+   ],
+   "maxEnchant": 10,
+   "maxExceed": null,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Item_Craft_Conversion_Crystal_L_lv5_01.png",
+   "slots": [
+    "Amulet"
+   ]
+  },
+  "Chalice of Vigor": {
+   "itemLevel": 80,
+   "grade": "Unique",
+   "sources": [],
+   "maxEnchant": 5,
+   "maxExceed": null,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Arcana_Card_Grail_u_PveSet2.png",
+   "slots": [
+    "Arcana1"
+   ]
+  },
+  "Parchment of Vigor": {
+   "itemLevel": 80,
+   "grade": "Unique",
+   "sources": [],
+   "maxEnchant": 5,
+   "maxExceed": null,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Arcana_Card_Parchment_u_PveSet2.png",
+   "slots": [
+    "Arcana2"
+   ]
+  },
+  "Compass of Vigor": {
+   "itemLevel": 80,
+   "grade": "Unique",
+   "sources": [],
+   "maxEnchant": 5,
+   "maxExceed": null,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Arcana_Card_Compass_u_PveSet2.png",
+   "slots": [
+    "Arcana3"
+   ]
+  },
+  "Bell of Vigor": {
+   "itemLevel": 80,
+   "grade": "Unique",
+   "sources": [],
+   "maxEnchant": 5,
+   "maxExceed": null,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Arcana_Card_Bell_u_PveSet2.png",
+   "slots": [
+    "Arcana4"
+   ]
+  },
+  "Mirror of Vigor": {
+   "itemLevel": 80,
+   "grade": "Unique",
+   "sources": [],
+   "maxEnchant": 5,
+   "maxExceed": null,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Arcana_Card_Mirror_u_PveSet2.png",
+   "slots": [
+    "Arcana5"
+   ]
+  },
+  "Scales of Punishment": {
+   "itemLevel": 90,
+   "grade": "Unique",
+   "sources": [],
+   "maxEnchant": 5,
+   "maxExceed": null,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Arcana_Card_Libra_u_PveSet1.png",
+   "slots": [
+    "Arcana6"
+   ]
+  },
+  "Splendent Horned Dragon Lord Longsword": {
+   "itemLevel": 126,
+   "grade": "Heroic",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 20,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_WP_SW_0110_T05.png",
+   "slots": [
+    "MainHand"
+   ]
+  },
+  "Splendent Horned Dragon Lord Guard": {
+   "itemLevel": 126,
+   "grade": "Heroic",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 20,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Weapon_Guarder_U_011.png",
+   "slots": [
+    "SubHand"
+   ]
+  },
+  "Splendent Horned Dragon Lord Breastplate": {
+   "itemLevel": 126,
+   "grade": "Heroic",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 20,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_GM_0071_T06_Torso.png",
+   "slots": [
+    "Torso"
+   ]
+  },
+  "Splendent Ebony Dragon Lord Greaves": {
+   "itemLevel": 102,
+   "grade": "Unique",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Equip_AR_L_0005_T05_Pants.png",
+   "slots": [
+    "Pants"
+   ]
+  },
+  "Demonic Dragon Lord Helm": {
+   "itemLevel": 110,
+   "grade": "Heroic",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 20,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_GM_Ateron_01_Helmet.png",
+   "slots": [
+    "Helmet"
+   ]
+  },
+  "Splendent Horned Dragon Lord Pauldrons": {
+   "itemLevel": 126,
+   "grade": "Heroic",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 20,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_GM_0071_T06_Shoulder.png",
+   "slots": [
+    "Shoulder"
+   ]
+  },
+  "Splendent Ebony Dragon Lord Gloves": {
+   "itemLevel": 102,
+   "grade": "Unique",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Equip_AR_L_0005_T05_Gloves.png",
+   "slots": [
+    "Gloves"
+   ]
+  },
+  "Splendent Ebony Dragon Lord Boots": {
+   "itemLevel": 102,
+   "grade": "Unique",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Equip_AR_L_0005_T05_Boots.png",
+   "slots": [
+    "Boots"
+   ]
+  },
+  "Splendent Ebony Dragon Lord Cloak": {
+   "itemLevel": 102,
+   "grade": "Unique",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Equip_AR_L_0005_T05_Cape.png",
+   "slots": [
+    "Cape"
+   ]
+  },
+  "Splendent Ebony Dragon Lord Necklace": {
+   "itemLevel": 102,
+   "grade": "Unique",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_ACC_NL_0047.png",
+   "slots": [
+    "Necklace"
+   ]
+  },
+  "Splendent Ebony Dragon Lord Earrings": {
+   "itemLevel": 102,
+   "grade": "Unique",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_ACC_ER_0047.png",
+   "slots": [
+    "Earring2",
+    "Earring1"
+   ]
+  },
+  "Splendent Ebony Dragon Lord Ring": {
+   "itemLevel": 102,
+   "grade": "Unique",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_ACC_Ring_0047.png",
+   "slots": [
+    "Ring2",
+    "Ring1"
+   ]
+  },
+  "Ludra's Bracelet": {
+   "itemLevel": 86,
+   "grade": "Unique",
+   "sources": [
+    "Substance Morph",
+    "Reward Chest",
+    "Sanctuary"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Acc_Bracelet_R_026.png",
+   "slots": [
+    "Bracelet2",
+    "Bracelet1"
+   ]
+  },
+  "Chalice of Protection": {
+   "itemLevel": 90,
+   "grade": "Unique",
+   "sources": [],
+   "maxEnchant": 5,
+   "maxExceed": null,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Arcana_Card_Grail_u_CureSet1.png",
+   "slots": [
+    "Arcana1"
+   ]
+  },
+  "Parchment of Protection": {
+   "itemLevel": 90,
+   "grade": "Unique",
+   "sources": [],
+   "maxEnchant": 5,
+   "maxExceed": null,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Arcana_Card_Parchment_u_CureSet1.png",
+   "slots": [
+    "Arcana2"
+   ]
+  },
+  "Compass of Punishment": {
+   "itemLevel": 90,
+   "grade": "Unique",
+   "sources": [],
+   "maxEnchant": 5,
+   "maxExceed": null,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Arcana_Card_Compass_u_PveSet1.png",
+   "slots": [
+    "Arcana3"
+   ]
+  },
+  "Bell of Punishment": {
+   "itemLevel": 90,
+   "grade": "Unique",
+   "sources": [],
+   "maxEnchant": 5,
+   "maxExceed": null,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Arcana_Card_Bell_u_PveSet1.png",
+   "slots": [
+    "Arcana4"
+   ]
+  },
+  "Mirror of Punishment": {
+   "itemLevel": 90,
+   "grade": "Unique",
+   "sources": [],
+   "maxEnchant": 5,
+   "maxExceed": null,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Arcana_Card_Mirror_u_PveSet1.png",
+   "slots": [
+    "Arcana5"
+   ]
+  },
+  "Demonic Dragon Lord Guard": {
+   "itemLevel": 110,
+   "grade": "Heroic",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 20,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Weapon_Guarder_Meteor_01.png",
+   "slots": [
+    "SubHand"
+   ]
+  },
+  "Ancient Spirit Breastplate": {
+   "itemLevel": 110,
+   "grade": "Heroic",
+   "sources": [
+    "Reward Chest",
+    "Expedition",
+    "Sanctuary"
+   ],
+   "maxEnchant": 20,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_GM_0050_T05_Torso.png",
+   "slots": [
+    "Torso"
+   ]
+  },
+  "Durvati Greaves": {
+   "itemLevel": 98,
+   "grade": "Unique",
+   "sources": [
+    "Reward Chest",
+    "Expedition",
+    "Sanctuary"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Equip_AR_L_Hugo_01_Pants.png",
+   "slots": [
+    "Pants"
+   ]
+  },
+  "Ancient Spirit Helm": {
+   "itemLevel": 110,
+   "grade": "Heroic",
+   "sources": [
+    "Reward Chest",
+    "Expedition",
+    "Sanctuary"
+   ],
+   "maxEnchant": 20,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_GM_0050_T05_Helmet.png",
+   "slots": [
+    "Helmet"
+   ]
+  },
+  "Ancient Spirit Pauldrons": {
+   "itemLevel": 110,
+   "grade": "Heroic",
+   "sources": [
+    "Reward Chest",
+    "Expedition",
+    "Sanctuary"
+   ],
+   "maxEnchant": 20,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_GM_0050_T05_Shoulder.png",
+   "slots": [
+    "Shoulder"
+   ]
+  },
+  "Durvati Gloves": {
+   "itemLevel": 98,
+   "grade": "Unique",
+   "sources": [
+    "Reward Chest",
+    "Expedition",
+    "Sanctuary"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Equip_AR_L_Hugo_01_Gloves.png",
+   "slots": [
+    "Gloves"
+   ]
+  },
+  "Durvati Boots": {
+   "itemLevel": 98,
+   "grade": "Unique",
+   "sources": [
+    "Reward Chest",
+    "Expedition",
+    "Sanctuary"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Equip_AR_L_Hugo_01_Boots.png",
+   "slots": [
+    "Boots"
+   ]
+  },
+  "Durvati Breastplate": {
+   "itemLevel": 98,
+   "grade": "Unique",
+   "sources": [
+    "Reward Chest",
+    "Expedition",
+    "Sanctuary"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Equip_AR_L_Hugo_01_Torso.png",
+   "slots": [
+    "Torso"
+   ]
+  },
+  "Durvati Helm": {
+   "itemLevel": 98,
+   "grade": "Unique",
+   "sources": [
+    "Reward Chest",
+    "Expedition",
+    "Sanctuary"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Equip_AR_L_Hugo_01_Helmet.png",
+   "slots": [
+    "Helmet"
+   ]
+  },
+  "Chalice of Punishment": {
+   "itemLevel": 90,
+   "grade": "Unique",
+   "sources": [],
+   "maxEnchant": 5,
+   "maxExceed": null,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Arcana_Card_Grail_u_PveSet1.png",
+   "slots": [
+    "Arcana1"
+   ]
+  },
+  "Parchment of Punishment": {
+   "itemLevel": 90,
+   "grade": "Unique",
+   "sources": [],
+   "maxEnchant": 5,
+   "maxExceed": null,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Arcana_Card_Parchment_u_PveSet1.png",
+   "slots": [
+    "Arcana2"
+   ]
+  },
+  "Splendent Horned Dragon Lord Greaves": {
+   "itemLevel": 126,
+   "grade": "Heroic",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 20,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_GM_0071_T06_Pants.png",
+   "slots": [
+    "Pants"
+   ]
+  },
+  "Parchment of Magic": {
+   "itemLevel": 80,
+   "grade": "Unique",
+   "sources": [],
+   "maxEnchant": 5,
+   "maxExceed": null,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Arcana_Card_Parchment_u_DefenceSet2.png",
+   "slots": [
+    "Arcana2"
+   ]
+  },
+  "Bell of Magic": {
+   "itemLevel": 80,
+   "grade": "Unique",
+   "sources": [],
+   "maxEnchant": 5,
+   "maxExceed": null,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Arcana_Card_Bell_u_DefenceSet2.png",
+   "slots": [
+    "Arcana4"
+   ]
+  },
+  "Splendent Noble Dragon Lord Longsword": {
+   "itemLevel": 126,
+   "grade": "Heroic",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 20,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_WP_SW_0110_T05.png",
+   "slots": [
+    "MainHand"
+   ]
+  },
+  "Splendent Noble Dragon Lord Guard": {
+   "itemLevel": 126,
+   "grade": "Heroic",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 20,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Weapon_Guarder_U_011.png",
+   "slots": [
+    "SubHand"
+   ]
+  },
+  "Splendent Noble Dragon Lord Breastplate": {
+   "itemLevel": 126,
+   "grade": "Heroic",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 20,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_GM_0071_T06_Torso.png",
+   "slots": [
+    "Torso"
+   ]
+  },
+  "Celestial Dragon Lord Greaves": {
+   "itemLevel": 110,
+   "grade": "Heroic",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 20,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_GM_Ateron_01_Pants.png",
+   "slots": [
+    "Pants"
+   ]
+  },
+  "Splendent Wise Dragon Lord Helm": {
+   "itemLevel": 102,
+   "grade": "Unique",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Equip_AR_L_0005_T05_Helmet.png",
+   "slots": [
+    "Helmet"
+   ]
+  },
+  "Splendent Noble Dragon Lord Pauldrons": {
+   "itemLevel": 126,
+   "grade": "Heroic",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 20,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_GM_0071_T06_Shoulder.png",
+   "slots": [
+    "Shoulder"
+   ]
+  },
+  "Splendent Wise Dragon Lord Gloves": {
+   "itemLevel": 102,
+   "grade": "Unique",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Equip_AR_L_0005_T05_Gloves.png",
+   "slots": [
+    "Gloves"
+   ]
+  },
+  "Splendent White Dragon Lord Boots": {
+   "itemLevel": 86,
+   "grade": "Unique",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_GM_0060_T06_Boots.png",
+   "slots": [
+    "Boots"
+   ]
+  },
+  "Splendent White Dragon Lord Cloak": {
+   "itemLevel": 86,
+   "grade": "Unique",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_GM_0060_T06_Cape.png",
+   "slots": [
+    "Cape"
+   ]
+  },
+  "Splendent Wise Dragon Lord Necklace": {
+   "itemLevel": 102,
+   "grade": "Unique",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_ACC_NL_0047.png",
+   "slots": [
+    "Necklace"
+   ]
+  },
+  "Splendent Wise Dragon Lord Earrings": {
+   "itemLevel": 102,
+   "grade": "Unique",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_ACC_ER_0047.png",
+   "slots": [
+    "Earring2",
+    "Earring1"
+   ]
+  },
+  "Splendent Wise Dragon Lord Ring": {
+   "itemLevel": 102,
+   "grade": "Unique",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_ACC_Ring_0047.png",
+   "slots": [
+    "Ring1",
+    "Ring2"
+   ]
+  },
+  "Parchment of Indomitability": {
+   "itemLevel": 90,
+   "grade": "Unique",
+   "sources": [],
+   "maxEnchant": 5,
+   "maxExceed": null,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Arcana_Card_Parchment_u_PvpSet1.png",
+   "slots": [
+    "Arcana2"
+   ]
+  },
+  "Splendent Noble Dragon Lord Greaves": {
+   "itemLevel": 126,
+   "grade": "Heroic",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 20,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_GM_0071_T06_Pants.png",
+   "slots": [
+    "Pants"
+   ]
+  },
+  "Splendent Noble Dragon Lord Helm": {
+   "itemLevel": 126,
+   "grade": "Heroic",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 20,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_GM_0071_T06_Helmet.png",
+   "slots": [
+    "Helmet"
+   ]
+  },
+  "Splendent Wise Dragon Lord Boots": {
+   "itemLevel": 102,
+   "grade": "Unique",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Equip_AR_L_0005_T05_Boots.png",
+   "slots": [
+    "Boots"
+   ]
+  },
+  "Splendent Wise Dragon Lord Cloak": {
+   "itemLevel": 102,
+   "grade": "Unique",
+   "sources": [
+    "Crafting"
+   ],
+   "maxEnchant": 15,
+   "maxExceed": 5,
+   "icon": "https://assets.playnccdn.com/static-aion2-gamedata/resources/Icon_Equip_AR_L_0005_T05_Cape.png",
+   "slots": [
+    "Cape"
+   ]
+  }
+ },
+ "acquisition": {
+  "dragonLordLadder": {
+   "asmodian": [
+    [
+     62,
+     "Star Dragon Lord"
+    ],
+    [
+     70,
+     "Splendent Star Dragon Lord"
+    ],
+    [
+     78,
+     "Dark Dragon Lord"
+    ],
+    [
+     86,
+     "Splendent Dark Dragon Lord"
+    ],
+    [
+     94,
+     "Ebony Dragon Lord"
+    ],
+    [
+     102,
+     "Splendent Ebony Dragon Lord"
+    ],
+    [
+     110,
+     "Demonic Dragon Lord (Heroic, optional)"
+    ],
+    [
+     118,
+     "Horned Dragon Lord (Heroic)"
+    ],
+    [
+     126,
+     "Splendent Horned Dragon Lord (Heroic)"
+    ]
+   ],
+   "elyos": [
+    [
+     62,
+     "True Dragon Lord"
+    ],
+    [
+     70,
+     "Splendent True Dragon Lord"
+    ],
+    [
+     78,
+     "White Dragon Lord"
+    ],
+    [
+     86,
+     "Splendent White Dragon Lord"
+    ],
+    [
+     94,
+     "Wise Dragon Lord"
+    ],
+    [
+     102,
+     "Splendent Wise Dragon Lord"
+    ],
+    [
+     110,
+     "Celestial Dragon Lord (Heroic, optional)"
+    ],
+    [
+     118,
+     "Noble Dragon Lord (Heroic)"
+    ],
+    [
+     126,
+     "Splendent Noble Dragon Lord (Heroic)"
+    ]
+   ],
+   "how": "Craft the first Dragon Lord tier (item level 62) from an Artisan's Splendent piece, then upcraft (Transfer Crafting) up the ladder. Upcrafts always succeed and carry over enhancement, Amplify and Soul Binding, but not Manastones. The 110 Heroic step combines your item level 102 piece with an Ancient Spirit piece of the same slot.",
+   "materials": "Wrathful Mind (Krao Cave, Draupnir), Wrathful Will (Urugugu Canyon, Vakron Sky Island), Wrathful Ego (Fire Temple, Ferocious Horn Den), Artisan's Ultimate Refining Stone, Balaur parts made from Balaur's Essence, ore/gems and Odyle from gathering. The Season Shop sells bound Wrathful Mind/Will/Ego for Oath Coin: Season 2.",
+   "professions": "Blacksmithing: longswords, greatswords, daggers, maces and Guards. Armorsmithing: all armor slots and cloaks. Handicrafting: bows, staves, necklaces, earrings, rings.",
+   "sources": [
+    "PlayNC item API sources: Crafting",
+    "https://aion2maps.com/guides/crafting/",
+    "https://allthings.how/aion-2-crafting-guide-from-orichalcum-to-dragon-lord-gear/"
+   ]
+  },
+  "families": {
+   "Dragon Lord": {
+    "where": "Crafting (Dragon Lord ladder)",
+    "how": "Climb the Dragon Lord crafting ladder with Transfer Crafting / upcrafting from your current crafted piece."
+   },
+   "Ancient Spirit": {
+    "where": "Cradle of Nihility / Dying Dramata's Nest (Season 2 Expeditions, Normal 180K CP / Hard 220K CP)",
+    "how": "Farm Ancient Spirit (Heroic, item level 110) drops on Normal or Hard, or use Substance Morph selection chests: Ancient Spirit Armor Selection Chest I (Cradle of Nihility voucher, 10,000,000 Kina) or II (Dying Dramata's Nest voucher, 10,000,000 Kina). A spare Ancient Spirit piece can also be combined with a crafted item level 102 piece to make the 110 Heroic Dragon Lord piece."
+   },
+   "Nuakum": {
+    "where": "Ferocious Horn Den (Ferocious Horn Nuakum boss drops)",
+    "how": "Run Ferocious Horn Den (Exploration/Normal 80K CP, Hard 120K CP). PlayNC lists the sources as Reward Chest, Expedition, Sanctuary. The Nuakum Guard can also be made at Substance Morph from 3 Substance Change Voucher: Ferocious Horn Den (Bound) + 2,000,000 Kina; the Ferocious Horn Den: Armor Selection Chest costs 1 voucher + 500,000 Kina."
+   },
+   "Durvati": {
+    "where": "Expedition reward chests (PlayNC: Reward Chest, Expedition, Sanctuary)",
+    "how": "Durvati armor is reported from Expedition reward chests; Exploration difficulty is the learning mode with no CP gate on most Expeditions."
+   },
+   "Ludra's Bracelet": {
+    "where": "Substance Morph / Abyssal Forge: Ludra Sanctuary",
+    "how": "Trade 3 Substance Change Voucher: Ludra (Bound) + 5,000,000 Kina at Substance Morph (Alt + H). The vouchers come from defeating Eternal Ludra in the Abyssal Forge raid; the [Easy] and [Normal] vouchers do not count. PlayNC also lists Reward Chest and Sanctuary."
+   },
+   "Abyssal Bracelet": {
+    "where": "Sanctuary reward chest (PlayNC: Reward Chest, Sanctuary)",
+    "how": "Unique bracelet from Sanctuary rewards; reported as a Ludra drop in Abyssal Forge."
+   },
+   "Ascension Bracelet": {
+    "where": "Ascension (PlayNC: Ascension)",
+    "how": "Quest bracelet from the Ascension progression."
+   },
+   "Noble Belt": {
+    "where": "Substance Morph (Alt + H)",
+    "how": "Morph a +10 Noble Belt (Epic) into the Unique Noble Belt (1 per character). The Epic version comes from a +10 Noble Belt (Rare)."
+   },
+   "Revelation Amulet": {
+    "where": "Substance Morph (Alt + H)",
+    "how": "Morph a +10 Revelation Amulet (Epic) into the Unique Revelation Amulet (1 per character). The Epic version comes from a +10 Revelation Amulet (Rare)."
+   },
+   "Clash Rune": {
+    "where": "Reward Chest, Quest (PlayNC)",
+    "how": "Clash Runes come from reward chests and quests; enhance toward the top-player average."
+   },
+   "Punishment": {
+    "where": "Submerged Life Temple (Transcendence; Stage 1 180K / Stage 2 210K / Stage 3 240K CP)",
+    "how": "Submerged Life Temple drops all six Arcana card types, including Scales, from the Season 2 sets. Scales only fit the sixth Arcana slot. A common boss setup keeps Chalice and Parchment of Vigor and fills the rest with Punishment cards (4-piece Punishing Overture)."
+   },
+   "Vigor": {
+    "where": "Deus Research Base / Shattered Arkanis (Transcendence)",
+    "how": "Deus Research Base drops Chalice, Compass and Bell of Vigor; Shattered Arkanis drops Chalice, Parchment and Mirror of Vigor."
+   },
+   "Abyssal Waves Wings": {
+    "where": "Sanctuary - Abyssal Forge: Ludra",
+    "how": "Sealed Abyssal Waves Wings have been an Abyssal Forge: Ludra reward since the 4 November 2026 patch."
+   }
+  },
+  "systems": {
+   "manastones": {
+    "where": "Alchemy crafting, Trade Shop, achievements, Ascension Trials, Daeva Pass",
+    "how": "Open Enhancement > Manastone tab (Soulstones for accessories), pick the item and engrave; every open slot rolls a random line and re-engraving rerolls all slots. Use Superior stones on keeper gear and engrave after your final Transfer, because Transfer removes stones."
+   },
+   "theostones": {
+    "where": "Regional quests (Rare Theostone Chest), Hidden Cubes",
+    "how": "Enhancement > Theostone tab, engrave on your weapon or guard for 10,000 Kina. Each item holds one Theostone; identical Theostones do not stack. Removing destroys the stone."
+   },
+   "stigmas": {
+    "where": "Stigma Shards: levelling, Abyss / Nightmare / Shugo Festival shops, achievements, battle pass, dungeon rewards",
+    "how": "Skills > Stigma. Levels 1-5 cost 1 shard each, 6-10 cost 2, 11-15 cost 4, 16-20 cost 8 (75 shards to take one stigma to 20). Specializations unlock at stigma levels 5, 10, 15 and 20."
+   },
+   "daevanion": {
+    "Nezekan": "Regular Daevanion Crystals: levelling 12-45, regional quests, first clears of sealed dungeons, Nightmare Trade Shop (Growth), Shugo Festival Shop.",
+    "Zikel": "Regular Daevanion Crystals: levelling 12-45, regional quests, first clears of sealed dungeons, Nightmare Trade Shop (Growth), Shugo Festival Shop.",
+    "Vaizel": "Regular Daevanion Crystals: levelling 12-45, regional quests, first clears of sealed dungeons, Nightmare Trade Shop (Growth), Shugo Festival Shop.",
+    "Triniel": "Regular Daevanion Crystals: levelling 12-45, regional quests, first clears of sealed dungeons, Nightmare Trade Shop (Growth), Shugo Festival Shop.",
+    "Ariel": "Ariel Fragments from Krao Cave, Draupnir, Urugugu Canyon, Vakron Sky Island, Fire Temple and Ferocious Horn Den; Substance Morph > Special > Daevanion trades 100 fragments for 1 Daevanion Crystal: Ariel.",
+    "Azphel": "Empyrean Traces at the Ereshkigal Monolith in Chaotic Lower Reshanta, plus Azphel crystals from the Abyss Trade Shop for Abyss Points.",
+    "Marchutan": "Cradle of Nihility Conquest (Normal 180K / Hard 220K CP): the final boss guarantees 60-90 Marchutan Fragments per reward claim; Substance Morph trades 100 fragments for 1 Daevanion Crystal: Marchutan."
+   },
+   "skills": {
+    "where": "Skill books / skill levelling",
+    "how": "Raise skill levels in the Skills window; Daevanion blue/green nodes and Arcana cards can add extra skill levels."
+   }
+  },
+  "sourceLinks": [
+   "https://aion2tierlist.com/builds/templar",
+   "https://aion2maps.com/guides/crafting/",
+   "https://wikily.gg/aion-2/substance-morph/gear",
+   "https://metabot.gg/en/aion-2/guides/bracelet-guide",
+   "https://etalongame.com/en/aion-2-daevanion-boards/",
+   "https://etalongame.com/en/aion-2-arcana/",
+   "https://aion2atlas.app/guides/stigma/",
+   "https://bloxodes.com/articles/aion-2-season-2-combat-power-requirements"
+  ]
+ },
+ "classes": {
+  "templar": {
+   "className": "Templar",
+   "source": "aion2tierlist.com/builds/templar + PlayNC Global API (Dec 26, 2026)",
+   "sampleSize": 82,
+   "combatPowerRange": [
+    320489,
+    364801
+   ],
+   "combatPowerMedian": 331798,
+   "topGlobalLiveCp": 370505,
+   "topNaEastCp": 343018,
+   "top5000MedianCp": 256855,
+   "avgItemLevel": 3929,
+   "bisGear": {
+    "MainHand": {
+     "item": "Splendent Noble Dragon Lord Longsword",
+     "adoptionPct": 38,
+     "avgEnchant": 19.1,
+     "alts": [
+      "Splendent Horned Dragon Lord Longsword (37%)",
+      "Splendent Ebony Dragon Lord Longsword (17%)"
+     ]
+    },
+    "OffHand": {
+     "item": "Splendent Ebony Dragon Lord Guard",
+     "adoptionPct": 65,
+     "avgEnchant": 16.6
+    },
+    "Helm": {
+     "item": "Nuakum Helm",
+     "adoptionPct": 40,
+     "avgEnchant": 15.5,
+     "alts": [
+      "Splendent Wise Dragon Lord Helm (38%)"
+     ]
+    },
+    "Pauldrons": {
+     "item": "Ancient Spirit Pauldrons",
+     "adoptionPct": 30,
+     "avgEnchant": 17.2,
+     "alts": [
+      "Splendent Ebony Dragon Lord Pauldrons (23%)"
+     ]
+    },
+    "Chest": {
+     "item": "Ancient Spirit Breastplate",
+     "adoptionPct": 35,
+     "avgEnchant": 17.4,
+     "alts": [
+      "Splendent Wise Dragon Lord Breastplate (22%)"
+     ]
+    },
+    "Legs": {
+     "item": "Nuakum Greaves",
+     "adoptionPct": 40,
+     "avgEnchant": 15.9,
+     "alts": [
+      "Splendent Wise Dragon Lord Greaves (33%)"
+     ]
+    },
+    "Gloves": {
+     "item": "Splendent Ebony Dragon Lord Gloves",
+     "adoptionPct": 51,
+     "avgEnchant": 14.9,
+     "alts": [
+      "Nuakum Gloves (30%)"
+     ]
+    },
+    "Boots": {
+     "item": "Nuakum Boots",
+     "adoptionPct": 43,
+     "avgEnchant": 14.8,
+     "alts": [
+      "Splendent Wise Dragon Lord Boots (34%)"
+     ]
+    },
+    "Cloak": {
+     "item": "Splendent Ebony Dragon Lord Cloak",
+     "adoptionPct": 50,
+     "avgEnchant": 15,
+     "alts": [
+      "Nuakum Cloak (35%)"
+     ]
+    },
+    "Belt": {
+     "item": "Noble Belt",
+     "adoptionPct": 95,
+     "avgEnchant": 9.4
+    },
+    "Necklace": {
+     "item": "Splendent Ebony Dragon Lord Necklace",
+     "adoptionPct": 91,
+     "avgEnchant": 15
+    },
+    "Earrings": {
+     "item": "Splendent Ebony Dragon Lord Earrings",
+     "adoptionPct": 87,
+     "avgEnchant": 15
+    },
+    "Rings": {
+     "item": "Splendent Ebony Dragon Lord Ring",
+     "adoptionPct": 96,
+     "avgEnchant": 15
+    },
+    "Bracelets": {
+     "item": "Ludra's Bracelet",
+     "adoptionPct": 98,
+     "avgEnchant": 15,
+     "alts": [
+      "Abyssal Bracelet (22%)"
+     ]
+    },
+    "Amulet": {
+     "item": "Revelation Amulet",
+     "adoptionPct": 89,
+     "avgEnchant": 9.1
+    },
+    "Runes": {
+     "item": "Clash Rune",
+     "adoptionPct": 93,
+     "avgEnchant": 5.5
+    },
+    "Arcana": {
+     "item": "Punishment Set (Scales 85%, Bell 83%, Mirror 73%)",
+     "avgEnchant": 4.9
+    },
+    "Wings": {
+     "item": "Abyssal Waves Wings",
+     "adoptionPct": 77
+    }
+   },
+   "manastones": {
+    "weapon": [
+     [
+      "Attack",
+      "+10",
+      24
+     ],
+     [
+      "Accuracy Bonus",
+      "+7",
+      10
+     ],
+     [
+      "Critical Hit",
+      "+15",
+      9
+     ],
+     [
+      "HP",
+      "+50",
+      9
+     ],
+     [
+      "Defense",
+      "+30",
+      8
+     ],
+     [
+      "Evasion Bonus",
+      "+7",
+      8
+     ],
+     [
+      "Critical Hit Resist",
+      "+10",
+      7
+     ],
+     [
+      "MP",
+      "+30",
+      7
+     ]
+    ],
+    "armor": [
+     [
+      "Attack",
+      "+10",
+      21
+     ],
+     [
+      "Accuracy Bonus",
+      "+10",
+      12
+     ],
+     [
+      "Critical Hit",
+      "+7",
+      11
+     ],
+     [
+      "HP",
+      "+100",
+      9
+     ],
+     [
+      "MP",
+      "+30",
+      9
+     ],
+     [
+      "Block",
+      "+10",
+      8
+     ],
+     [
+      "Critical Hit Resist",
+      "+7",
+      7
+     ],
+     [
+      "Defense",
+      "+30",
+      7
+     ]
+    ],
+    "accessory": [
+     [
+      "Attack",
+      "+10",
+      23
+     ],
+     [
+      "Critical Hit",
+      "+15",
+      12
+     ],
+     [
+      "Accuracy Bonus",
+      "+7",
+      11
+     ],
+     [
+      "HP",
+      "+100",
+      10
+     ],
+     [
+      "Block",
+      "+10",
+      9
+     ],
+     [
+      "MP",
+      "+30",
+      7
+     ],
+     [
+      "Defense",
+      "+50",
+      6
+     ],
+     [
+      "Critical Hit Resist",
+      "+10",
+      6
+     ]
+    ]
+   },
+   "theostones": [
+    {
+     "name": "Theostone: Khrudgelmir's Silence",
+     "pct": 34,
+     "effect": "Has a 3% chance to inflict Seal for 4s on attack"
+    },
+    {
+     "name": "Theostone: Traufnir's Courage",
+     "pct": 26,
+     "effect": "Has a 1% chance to deal 10000 Fire damage to a single target on attack"
+    },
+    {
+     "name": "Theostone: Vidar's Dignity",
+     "pct": 23,
+     "effect": "Has a 2% chance to inflict Paralyze for 3s on attack"
+    },
+    {
+     "name": "Theostone: Perion's Tragedy",
+     "pct": 22,
+     "effect": "Has a 3% chance to inflict Seal for 3s on attack"
+    },
+    {
+     "name": "Theostone: Nua's Scheme",
+     "pct": 19,
+     "effect": "Has a 2% chance to inflict Paralyze for 2s on attack"
+    },
+    {
+     "name": "Theostone: Fasimedes's Dignity",
+     "pct": 12,
+     "effect": "Has a 3% chance to inflict Stun for 2s on attack"
+    }
+   ],
+   "activeSkills": {
+    "Judgment": 21.2,
+    "Pummel": 19.6,
+    "Vicious Strike": 19,
+    "Punishment": 18.9,
+    "Annihilate": 16.4,
+    "Warding Strike": 16.3,
+    "Shield Smite": 14.4,
+    "Shield Rush": 13.3,
+    "Poach": 12.8,
+    "Debilitating Smash": 10.1,
+    "Flash Rampage": 8.3
+   },
+   "passiveSkills": {
+    "Fury": 24.8,
+    "Impact Hit": 22.3,
+    "Insulting Roar": 21.6,
+    "Ironclad Defense": 17,
+    "Punishing Benediction": 16,
+    "Enhance Health": 15.8,
+    "Block Pain": 14.5,
+    "Survival Willpower": 13.1,
+    "Guarding Seal": 9.2,
+    "Warding Shield": 7.3
+   },
+   "daevanionAvgNodes": {
+    "Nezekan": 61,
+    "Zikel": 62,
+    "Vaizel": 61,
+    "Triniel": 76,
+    "Ariel": 112,
+    "Azphel": 71,
+    "Marchutan": 43
+   },
+   "stigmaAvgLevels": {
+    "Battlefield Banner": {
+     "pct": 98,
+     "avgLv": 19.3
+    },
+    "Doom Shield": {
+     "pct": 100,
+     "avgLv": 18
+    },
+    "Noble Armor": {
+     "pct": 100,
+     "avgLv": 18
+    },
+    "Shield of Protection": {
+     "pct": 100,
+     "avgLv": 17.4
+    },
+    "Taunt": {
+     "pct": 96,
+     "avgLv": 16.2
+    },
+    "Empyrean Lord's Punishment": {
+     "pct": 70,
+     "avgLv": 9.2
+    }
+   },
+   "stigmaOther": {
+    "Nezekan's Shield": {
+     "pct": 78,
+     "avgLv": 6.3
+    },
+    "Second Skin": {
+     "pct": 65,
+     "avgLv": 2.3
+    },
+    "Grapple": {
+     "pct": 57,
+     "avgLv": 2.6
+    }
+   },
+   "wings": [
+    [
+     "Abyssal Waves Wings",
+     77
+    ],
+    [
+     "Talisra Wings",
+     11
+    ],
+    [
+     "Dead Ego Wings",
+     5
+    ]
+   ],
+   "weaponType": "Longsword",
+   "offhandType": "Guard",
+   "archetype": "Tank / melee",
+   "liveGearCheck": [
+    {
+     "name": "Striker",
+     "server": "Israphel",
+     "pcId": 12,
+     "mainHand": "Splendent Horned Dragon Lord Longsword",
+     "offHand": "Splendent Horned Dragon Lord Guard"
+    },
+    {
+     "name": "Neut",
+     "server": "Triniel",
+     "pcId": 12,
+     "mainHand": "Splendent Horned Dragon Lord Longsword",
+     "offHand": "Splendent Horned Dragon Lord Guard"
+    }
+   ]
+  },
+  "gladiator": {
+   "className": "Gladiator",
+   "bisGear": {
+    "MainHand": {
+     "item": "Splendent Horned Dragon Lord Greatsword",
+     "adoptionPct": 56,
+     "avgEnchant": 19.7,
+     "alts": [
+      "Splendent Noble Dragon Lord Greatsword 34%",
+      "Splendent Wise Dragon Lord Greatsword 7%"
+     ]
+    },
+    "OffHand": {
+     "item": "Splendent Ebony Dragon Lord Guard",
+     "adoptionPct": 76,
+     "avgEnchant": 16.0,
+     "alts": [
+      "Splendent Horned Dragon Lord Guard 8%",
+      "Splendent Noble Dragon Lord Guard 7%"
+     ]
+    },
+    "Helm": {
+     "item": "Splendent Ebony Dragon Lord Helm",
+     "adoptionPct": 74,
+     "avgEnchant": 15.8,
+     "alts": [
+      "Nuakum Helm 8%",
+      "Ancient Spirit Helm 7%"
+     ]
+    },
+    "Pauldrons": {
+     "item": "Splendent Ebony Dragon Lord Pauldrons",
+     "adoptionPct": 47,
+     "avgEnchant": 17.0,
+     "alts": [
+      "Splendent Noble Dragon Lord Pauldrons 20%",
+      "Splendent Horned Dragon Lord Pauldrons 12%"
+     ]
+    },
+    "Chest": {
+     "item": "Splendent Ebony Dragon Lord Breastplate",
+     "adoptionPct": 40,
+     "avgEnchant": 17.2,
+     "alts": [
+      "Splendent Horned Dragon Lord Breastplate 18%",
+      "Splendent Noble Dragon Lord Breastplate 14%"
+     ]
+    },
+    "Legs": {
+     "item": "Splendent Ebony Dragon Lord Greaves",
+     "adoptionPct": 77,
+     "avgEnchant": 15.4,
+     "alts": [
+      "Splendent Dark Dragon Lord Greaves 9%",
+      "Ancient Spirit Greaves 7%"
+     ]
+    },
+    "Gloves": {
+     "item": "Splendent Ebony Dragon Lord Gloves",
+     "adoptionPct": 84,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Nuakum Gloves 7%"
+     ]
+    },
+    "Boots": {
+     "item": "Splendent Ebony Dragon Lord Boots",
+     "adoptionPct": 69,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Nuakum Boots 13%",
+      "Splendent Dark Dragon Lord Boots 12%"
+     ]
+    },
+    "Cloak": {
+     "item": "Splendent Ebony Dragon Lord Cloak",
+     "adoptionPct": 89,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Nuakum Cloak 6%"
+     ]
+    },
+    "Belt": {
+     "item": "Noble Belt",
+     "adoptionPct": 96,
+     "avgEnchant": 9.9,
+     "alts": []
+    },
+    "Necklace": {
+     "item": "Splendent Ebony Dragon Lord Necklace",
+     "adoptionPct": 98,
+     "avgEnchant": 15.0,
+     "alts": []
+    },
+    "Earrings": {
+     "item": "Splendent Ebony Dragon Lord Earrings",
+     "adoptionPct": 97,
+     "avgEnchant": 15.0,
+     "alts": []
+    },
+    "Rings": {
+     "item": "Splendent Ebony Dragon Lord Ring",
+     "adoptionPct": 98,
+     "avgEnchant": 15.0,
+     "alts": []
+    },
+    "Bracelets": {
+     "item": "Ludra's Bracelet",
+     "adoptionPct": 100,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Abyssal Bracelet 17%"
+     ]
+    },
+    "Amulet": {
+     "item": "Revelation Amulet",
+     "adoptionPct": 86,
+     "avgEnchant": 9.1,
+     "alts": [
+      "Fierce Battle Amulet 14%"
+     ]
+    },
+    "Runes": {
+     "item": "Clash Rune",
+     "adoptionPct": 90,
+     "avgEnchant": 5.5,
+     "alts": [
+      "Devotion Rune 11%"
+     ]
+    },
+    "Arcana": {
+     "item": "Scales of Punishment",
+     "adoptionPct": 76,
+     "avgEnchant": 5.0,
+     "alts": [
+      "Bell of Punishment 68%",
+      "Mirror of Punishment 63%"
+     ]
+    },
+    "Wings": {
+     "item": "Abyssal Waves Wings",
+     "adoptionPct": 80
+    }
+   },
+   "manastones": {
+    "weapon": [
+     [
+      "Attack",
+      "+10",
+      19
+     ],
+     [
+      "Critical Hit",
+      "+7",
+      12
+     ],
+     [
+      "HP",
+      "+50",
+      10
+     ],
+     [
+      "MP",
+      "+30",
+      9
+     ],
+     [
+      "Defense",
+      "+30",
+      9
+     ],
+     [
+      "Critical Hit Resist",
+      "+7",
+      8
+     ],
+     [
+      "Accuracy Bonus",
+      "+7",
+      8
+     ],
+     [
+      "Block",
+      "+10",
+      7
+     ]
+    ],
+    "armor": [
+     [
+      "Attack",
+      "+10",
+      22
+     ],
+     [
+      "Critical Hit",
+      "+10",
+      11
+     ],
+     [
+      "HP",
+      "+50",
+      10
+     ],
+     [
+      "Accuracy Bonus",
+      "+7",
+      10
+     ],
+     [
+      "MP",
+      "+30",
+      8
+     ],
+     [
+      "Block",
+      "+10",
+      8
+     ],
+     [
+      "Defense",
+      "+30",
+      7
+     ],
+     [
+      "Evasion Bonus",
+      "+7",
+      7
+     ]
+    ],
+    "accessory": [
+     [
+      "Attack",
+      "+10",
+      24
+     ],
+     [
+      "Critical Hit",
+      "+7",
+      11
+     ],
+     [
+      "HP",
+      "+50",
+      10
+     ],
+     [
+      "Accuracy Bonus",
+      "+10",
+      9
+     ],
+     [
+      "MP",
+      "+30",
+      9
+     ],
+     [
+      "Defense",
+      "+30",
+      7
+     ],
+     [
+      "Evasion Bonus",
+      "+7",
+      7
+     ],
+     [
+      "Block",
+      "+10",
+      7
+     ]
+    ]
+   },
+   "theostones": [
+    {
+     "name": "Theostone: Khrudgelmir's Silence",
+     "pct": 40,
+     "effect": "Has a 3% chance to inflict Seal for 4s on attack"
+    },
+    {
+     "name": "Theostone: Vidar's Dignity",
+     "pct": 40,
+     "effect": "Has a 2% chance to inflict Paralyze for 3s on attack"
+    },
+    {
+     "name": "Theostone: Traufnir's Courage",
+     "pct": 32,
+     "effect": "Has a 1% chance to deal 10000 Fire damage to a single target on attack"
+    },
+    {
+     "name": "Theostone: Sif's Knowledge",
+     "pct": 12,
+     "effect": "Has a 2% chance to deal 5000 Water damage to a single target on attack"
+    },
+    {
+     "name": "Theostone: Fasimedes's Dignity",
+     "pct": 11,
+     "effect": "Has a 3% chance to inflict Stun for 2s on attack"
+    },
+    {
+     "name": "Theostone: Perion's Tragedy",
+     "pct": 11,
+     "effect": "Has a 3% chance to inflict Seal for 3s on attack"
+    }
+   ],
+   "daevanionAvgNodes": {
+    "Nezekan": 62,
+    "Zikel": 63,
+    "Vaizel": 62,
+    "Triniel": 77,
+    "Ariel": 112,
+    "Azphel": 73,
+    "Marchutan": 37
+   },
+   "stigmaAvgLevels": {
+    "Zikel's Blessing": {
+     "pct": 100,
+     "avgLv": 19.0
+    },
+    "Rage Burst": {
+     "pct": 100,
+     "avgLv": 19.0
+    },
+    "Lunge Stance": {
+     "pct": 100,
+     "avgLv": 18.9
+    },
+    "Focused Block": {
+     "pct": 99,
+     "avgLv": 15.4
+    },
+    "Wave Armor": {
+     "pct": 98,
+     "avgLv": 16.4
+    },
+    "Tenaciousness": {
+     "pct": 91,
+     "avgLv": 2.3
+    },
+    "Lifestealing Blade": {
+     "pct": 67,
+     "avgLv": 12.2
+    },
+    "Blade Toss": {
+     "pct": 53,
+     "avgLv": 1.6
+    },
+    "Armor of Balance": {
+     "pct": 19,
+     "avgLv": 1.8
+    }
+   },
+   "activeSkills": {
+    "Overhead Slam": 20.8,
+    "Ruinous Blow": 20.3,
+    "Rending Blow": 20.2,
+    "Rush Strike": 15.6,
+    "Leaping Slam": 14.4,
+    "Mocking Blade": 13.2,
+    "Keen Strike": 12.3,
+    "Ankle Slice": 11.4,
+    "Aerial Snare": 9.9,
+    "Sword Aura Rampage": 13.1,
+    "Crushing Wave": 9.1
+   },
+   "passiveSkills": {
+    "Attack Preparation": 24.5,
+    "Experienced Counterstrike": 22.1,
+    "Impact Hit": 20.9,
+    "Murderous Burst": 19.7,
+    "Survival Stance": 18.1,
+    "Identify Weakness": 16.5,
+    "Blood Absorption": 14.5,
+    "Survival Willpower": 14.2,
+    "Destructive Impulse": 12.2,
+    "Protection Armor": 6.6
+   },
+   "live": true,
+   "sampleSize": 90,
+   "combatPowerRange": [
+    331437,
+    404152
+   ],
+   "combatPowerMedian": 346879,
+   "avgItemLevel": 4019,
+   "wings": [
+    [
+     "Abyssal Waves Wings",
+     80
+    ],
+    [
+     "Talisra Wings",
+     9
+    ],
+    [
+     "Brawler Wings",
+     6
+    ],
+    [
+     "Umbral Shadow Unicorn",
+     16
+    ],
+    [
+     "Wool Felt Reindeer",
+     11
+    ]
+   ],
+   "source": "aion2tierlist.com/builds/gladiator (top 90 Gladiators, fetched Dec 26 2026) + live PlayNC gear check",
+   "weaponType": "Greatsword",
+   "offhandType": "Guard",
+   "archetype": "Melee DPS",
+   "liveGearCheck": [
+    {
+     "name": "Hawkid",
+     "server": "Kaisinel",
+     "pcId": 6,
+     "mainHand": "Splendent Noble Dragon Lord Greatsword",
+     "offHand": "Splendent Noble Dragon Lord Guard"
+    },
+    {
+     "name": "Free",
+     "server": "Lumiel",
+     "pcId": 8,
+     "mainHand": "Splendent Horned Dragon Lord Greatsword",
+     "offHand": "Splendent Horned Dragon Lord Guard"
+    }
+   ],
+   "topGlobalLiveCp": 404152
+  },
+  "assassin": {
+   "className": "Assassin",
+   "bisGear": {
+    "MainHand": {
+     "item": "Splendent Horned Dragon Lord Dagger",
+     "adoptionPct": 46,
+     "avgEnchant": 19.1,
+     "alts": [
+      "Splendent Noble Dragon Lord Dagger 28%",
+      "Splendent Ebony Dragon Lord Dagger 19%"
+     ]
+    },
+    "OffHand": {
+     "item": "Splendent Ebony Dragon Lord Guard",
+     "adoptionPct": 67,
+     "avgEnchant": 16.6,
+     "alts": [
+      "Demonic Dragon Lord Guard 9%",
+      "Splendent Noble Dragon Lord Guard 8%"
+     ]
+    },
+    "Helm": {
+     "item": "Splendent Ebony Dragon Lord Helm",
+     "adoptionPct": 62,
+     "avgEnchant": 15.4,
+     "alts": [
+      "Nuakum Helm 18%",
+      "Splendent White Dragon Lord Helm 5%"
+     ]
+    },
+    "Pauldrons": {
+     "item": "Splendent Ebony Dragon Lord Pauldrons",
+     "adoptionPct": 41,
+     "avgEnchant": 16.9,
+     "alts": [
+      "Splendent Horned Dragon Lord Pauldrons 14%",
+      "Ancient Spirit Pauldrons 14%"
+     ]
+    },
+    "Chest": {
+     "item": "Splendent Ebony Dragon Lord Breastplate",
+     "adoptionPct": 36,
+     "avgEnchant": 16.9,
+     "alts": [
+      "Ancient Spirit Breastplate 18%",
+      "Nuakum Breastplate 14%"
+     ]
+    },
+    "Legs": {
+     "item": "Splendent Ebony Dragon Lord Greaves",
+     "adoptionPct": 59,
+     "avgEnchant": 15.6,
+     "alts": [
+      "Nuakum Greaves 14%",
+      "Splendent Dark Dragon Lord Greaves 11%"
+     ]
+    },
+    "Gloves": {
+     "item": "Splendent Ebony Dragon Lord Gloves",
+     "adoptionPct": 68,
+     "avgEnchant": 14.9,
+     "alts": [
+      "Nuakum Gloves 20%",
+      "Splendent White Dragon Lord Gloves 7%"
+     ]
+    },
+    "Boots": {
+     "item": "Splendent Ebony Dragon Lord Boots",
+     "adoptionPct": 61,
+     "avgEnchant": 14.8,
+     "alts": [
+      "Nuakum Boots 25%",
+      "Splendent White Dragon Lord Boots 8%"
+     ]
+    },
+    "Cloak": {
+     "item": "Splendent Ebony Dragon Lord Cloak",
+     "adoptionPct": 71,
+     "avgEnchant": 14.9,
+     "alts": [
+      "Nuakum Cloak 14%",
+      "Splendent White Dragon Lord Cloak 9%"
+     ]
+    },
+    "Belt": {
+     "item": "Noble Belt",
+     "adoptionPct": 99,
+     "avgEnchant": 9.7,
+     "alts": []
+    },
+    "Necklace": {
+     "item": "Splendent Ebony Dragon Lord Necklace",
+     "adoptionPct": 96,
+     "avgEnchant": 15.0,
+     "alts": []
+    },
+    "Earrings": {
+     "item": "Splendent Ebony Dragon Lord Earrings",
+     "adoptionPct": 94,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Afflicted Bakarma Earrings 7%"
+     ]
+    },
+    "Rings": {
+     "item": "Splendent Ebony Dragon Lord Ring",
+     "adoptionPct": 98,
+     "avgEnchant": 15.0,
+     "alts": []
+    },
+    "Bracelets": {
+     "item": "Ludra's Bracelet",
+     "adoptionPct": 100,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Abyssal Bracelet 21%"
+     ]
+    },
+    "Amulet": {
+     "item": "Revelation Amulet",
+     "adoptionPct": 97,
+     "avgEnchant": 9.8,
+     "alts": []
+    },
+    "Runes": {
+     "item": "Clash Rune",
+     "adoptionPct": 97,
+     "avgEnchant": 5.8,
+     "alts": []
+    },
+    "Arcana": {
+     "item": "Scales of Punishment",
+     "adoptionPct": 85,
+     "avgEnchant": 4.9,
+     "alts": [
+      "Bell of Punishment 82%",
+      "Compass of Punishment 81%"
+     ]
+    },
+    "Wings": {
+     "item": "Abyssal Waves Wings",
+     "adoptionPct": 84
+    }
+   },
+   "manastones": {
+    "weapon": [
+     [
+      "Attack",
+      "+10",
+      23
+     ],
+     [
+      "Accuracy Bonus",
+      "+10",
+      10
+     ],
+     [
+      "Critical Hit",
+      "+7",
+      10
+     ],
+     [
+      "MP",
+      "+30",
+      9
+     ],
+     [
+      "HP",
+      "+100",
+      8
+     ],
+     [
+      "Defense",
+      "+30",
+      8
+     ],
+     [
+      "Critical Hit Resist",
+      "+7",
+      8
+     ],
+     [
+      "Evasion Bonus",
+      "+7",
+      7
+     ]
+    ],
+    "armor": [
+     [
+      "Attack",
+      "+10",
+      24
+     ],
+     [
+      "Critical Hit",
+      "+10",
+      12
+     ],
+     [
+      "Accuracy Bonus",
+      "+7",
+      9
+     ],
+     [
+      "MP",
+      "+30",
+      9
+     ],
+     [
+      "HP",
+      "+100",
+      9
+     ],
+     [
+      "Defense",
+      "+30",
+      8
+     ],
+     [
+      "Evasion Bonus",
+      "+7",
+      7
+     ],
+     [
+      "Critical Hit Resist",
+      "+7",
+      7
+     ]
+    ],
+    "accessory": [
+     [
+      "Attack",
+      "+10",
+      26
+     ],
+     [
+      "Critical Hit",
+      "+7",
+      10
+     ],
+     [
+      "Accuracy Bonus",
+      "+7",
+      10
+     ],
+     [
+      "HP",
+      "+50",
+      8
+     ],
+     [
+      "MP",
+      "+30",
+      8
+     ],
+     [
+      "Critical Hit Resist",
+      "+7",
+      8
+     ],
+     [
+      "Evasion Bonus",
+      "+7",
+      7
+     ],
+     [
+      "Defense",
+      "+30",
+      7
+     ]
+    ]
+   },
+   "theostones": [
+    {
+     "name": "Theostone: Traufnir's Courage",
+     "pct": 37,
+     "effect": "Has a 1% chance to deal 10000 Fire damage to a single target on attack"
+    },
+    {
+     "name": "Theostone: Khrudgelmir's Silence",
+     "pct": 37,
+     "effect": "Has a 3% chance to inflict Seal for 4s on attack"
+    },
+    {
+     "name": "Theostone: Vidar's Dignity",
+     "pct": 32,
+     "effect": "Has a 2% chance to inflict Paralyze for 3s on attack"
+    },
+    {
+     "name": "Theostone: Sif's Knowledge",
+     "pct": 14,
+     "effect": "Has a 2% chance to deal 5000 Water damage to a single target on attack"
+    },
+    {
+     "name": "Theostone: Perion's Tragedy",
+     "pct": 14,
+     "effect": "Has a 3% chance to inflict Seal for 3s on attack"
+    },
+    {
+     "name": "Theostone: Nua's Scheme",
+     "pct": 12,
+     "effect": "Has a 2% chance to inflict Paralyze for 2s on attack"
+    }
+   ],
+   "daevanionAvgNodes": {
+    "Nezekan": 63,
+    "Zikel": 62,
+    "Vaizel": 62,
+    "Triniel": 77,
+    "Ariel": 113,
+    "Azphel": 70,
+    "Marchutan": 41
+   },
+   "stigmaAvgLevels": {
+    "Illusive Clone": {
+     "pct": 100,
+     "avgLv": 19.9
+    },
+    "Swift Contract": {
+     "pct": 100,
+     "avgLv": 19.4
+    },
+    "Savage Fang": {
+     "pct": 100,
+     "avgLv": 16.3
+    },
+    "Evasion Stance": {
+     "pct": 99,
+     "avgLv": 16.6
+    },
+    "Triniel's Dagger": {
+     "pct": 99,
+     "avgLv": 16.1
+    },
+    "Throw Shadowblade": {
+     "pct": 97,
+     "avgLv": 4.2
+    },
+    "Shadow Walk": {
+     "pct": 93,
+     "avgLv": 3.2
+    },
+    "Assault Ambush": {
+     "pct": 51,
+     "avgLv": 9.7
+    },
+    "Spiral Slice": {
+     "pct": 40,
+     "avgLv": 2.6
+    },
+    "Shadowstep": {
+     "pct": 33,
+     "avgLv": 3.9
+    },
+    "Evasion Contract": {
+     "pct": 24,
+     "avgLv": 2.3
+    },
+    "Smoke Bomb": {
+     "pct": 22,
+     "avgLv": 6.7
+    }
+   },
+   "activeSkills": {
+    "Heart Gore": 21.0,
+    "Insignia Explosion": 20.5,
+    "Quick Slice": 19.1,
+    "Ambush": 17.4,
+    "Savage Roar": 17.0,
+    "Shadowstrike": 12.8,
+    "Flash Slice": 12.5,
+    "Infiltrate": 11.9,
+    "Storm Rampage": 14.3,
+    "Shadow Fall": 7.9,
+    "Whirlwind Slice": 9.8
+   },
+   "passiveSkills": {
+    "Rear Smite": 27.2,
+    "Assault Stance": 23.9,
+    "Exploit Weakness": 22.6,
+    "Impact Hit": 19.4,
+    "Ambush Stance": 15.3,
+    "Heightened Sixth Sense": 14.7,
+    "Determination": 14.4,
+    "Defense Break": 13.1,
+    "Revitalization Contract": 11.3,
+    "Apply Poison": 8.8
+   },
+   "live": true,
+   "sampleSize": 95,
+   "combatPowerRange": [
+    323400,
+    383576
+   ],
+   "combatPowerMedian": 340566,
+   "avgItemLevel": 3977,
+   "wings": [
+    [
+     "Abyssal Waves Wings",
+     84
+    ],
+    [
+     "Talisra Wings",
+     8
+    ],
+    [
+     "Dramata Nest Wings",
+     3
+    ],
+    [
+     "Moon",
+     16
+    ],
+    [
+     "Umbral Shadow Unicorn",
+     14
+    ]
+   ],
+   "source": "aion2tierlist.com/builds/assassin (top 95 Assassins, fetched Dec 26 2026) + live PlayNC gear check",
+   "weaponType": "Dagger",
+   "offhandType": "Guard",
+   "archetype": "Melee DPS",
+   "liveGearCheck": [
+    {
+     "name": "Kyoma",
+     "server": "Bakarma",
+     "pcId": 18,
+     "mainHand": "Splendent Noble Dragon Lord Dagger",
+     "offHand": "Splendent Noble Dragon Lord Guard"
+    },
+    {
+     "name": "MisterX",
+     "server": "Bakarma",
+     "pcId": 17,
+     "mainHand": "Splendent Noble Dragon Lord Dagger",
+     "offHand": "Splendent Noble Dragon Lord Guard"
+    }
+   ],
+   "topGlobalLiveCp": 383576
+  },
+  "ranger": {
+   "className": "Ranger",
+   "bisGear": {
+    "MainHand": {
+     "item": "Splendent Horned Dragon Lord Bow",
+     "adoptionPct": 56,
+     "avgEnchant": 19.7,
+     "alts": [
+      "Splendent Noble Dragon Lord Bow 35%",
+      "Splendent Ebony Dragon Lord Bow 7%"
+     ]
+    },
+    "OffHand": {
+     "item": "Splendent Ebony Dragon Lord Guard",
+     "adoptionPct": 64,
+     "avgEnchant": 16.7,
+     "alts": [
+      "Splendent Horned Dragon Lord Guard 16%",
+      "Splendent Noble Dragon Lord Guard 10%"
+     ]
+    },
+    "Helm": {
+     "item": "Splendent Ebony Dragon Lord Helm",
+     "adoptionPct": 65,
+     "avgEnchant": 16.1,
+     "alts": [
+      "Nuakum Helm 8%",
+      "Splendent Horned Dragon Lord Helm 7%"
+     ]
+    },
+    "Pauldrons": {
+     "item": "Splendent Ebony Dragon Lord Pauldrons",
+     "adoptionPct": 37,
+     "avgEnchant": 17.8,
+     "alts": [
+      "Splendent Horned Dragon Lord Pauldrons 22%",
+      "Splendent Noble Dragon Lord Pauldrons 13%"
+     ]
+    },
+    "Chest": {
+     "item": "Splendent Ebony Dragon Lord Breastplate",
+     "adoptionPct": 36,
+     "avgEnchant": 17.7,
+     "alts": [
+      "Splendent Horned Dragon Lord Breastplate 20%",
+      "Splendent Noble Dragon Lord Breastplate 16%"
+     ]
+    },
+    "Legs": {
+     "item": "Splendent Ebony Dragon Lord Greaves",
+     "adoptionPct": 64,
+     "avgEnchant": 16.1,
+     "alts": [
+      "Ancient Spirit Greaves 13%",
+      "Nuakum Greaves 9%"
+     ]
+    },
+    "Gloves": {
+     "item": "Splendent Ebony Dragon Lord Gloves",
+     "adoptionPct": 79,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Nuakum Gloves 16%"
+     ]
+    },
+    "Boots": {
+     "item": "Splendent Ebony Dragon Lord Boots",
+     "adoptionPct": 74,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Nuakum Boots 15%",
+      "Splendent Dark Dragon Lord Boots 6%"
+     ]
+    },
+    "Cloak": {
+     "item": "Splendent Ebony Dragon Lord Cloak",
+     "adoptionPct": 84,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Nuakum Cloak 10%"
+     ]
+    },
+    "Belt": {
+     "item": "Noble Belt",
+     "adoptionPct": 97,
+     "avgEnchant": 9.8,
+     "alts": []
+    },
+    "Necklace": {
+     "item": "Splendent Ebony Dragon Lord Necklace",
+     "adoptionPct": 97,
+     "avgEnchant": 15.0,
+     "alts": []
+    },
+    "Earrings": {
+     "item": "Splendent Ebony Dragon Lord Earrings",
+     "adoptionPct": 98,
+     "avgEnchant": 15.0,
+     "alts": []
+    },
+    "Rings": {
+     "item": "Splendent Ebony Dragon Lord Ring",
+     "adoptionPct": 100,
+     "avgEnchant": 15.0,
+     "alts": []
+    },
+    "Bracelets": {
+     "item": "Ludra's Bracelet",
+     "adoptionPct": 99,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Abyssal Bracelet 22%"
+     ]
+    },
+    "Amulet": {
+     "item": "Revelation Amulet",
+     "adoptionPct": 90,
+     "avgEnchant": 9.7,
+     "alts": [
+      "Fierce Battle Amulet 10%"
+     ]
+    },
+    "Runes": {
+     "item": "Clash Rune",
+     "adoptionPct": 97,
+     "avgEnchant": 5.8,
+     "alts": []
+    },
+    "Arcana": {
+     "item": "Bell of Punishment",
+     "adoptionPct": 86,
+     "avgEnchant": 5.0,
+     "alts": [
+      "Scales of Punishment 79%",
+      "Mirror of Punishment 73%"
+     ]
+    },
+    "Wings": {
+     "item": "Abyssal Waves Wings",
+     "adoptionPct": 85
+    }
+   },
+   "manastones": {
+    "weapon": [
+     [
+      "Attack",
+      "+10",
+      23
+     ],
+     [
+      "Critical Hit",
+      "+15",
+      12
+     ],
+     [
+      "Accuracy Bonus",
+      "+15",
+      10
+     ],
+     [
+      "MP",
+      "+30",
+      9
+     ],
+     [
+      "HP",
+      "+50",
+      9
+     ],
+     [
+      "Critical Hit Resist",
+      "+7",
+      8
+     ],
+     [
+      "Evasion Bonus",
+      "+7",
+      7
+     ],
+     [
+      "Defense",
+      "+30",
+      7
+     ]
+    ],
+    "armor": [
+     [
+      "Attack",
+      "+10",
+      21
+     ],
+     [
+      "Critical Hit",
+      "+7",
+      14
+     ],
+     [
+      "Accuracy Bonus",
+      "+7",
+      10
+     ],
+     [
+      "MP",
+      "+30",
+      9
+     ],
+     [
+      "HP",
+      "+50",
+      8
+     ],
+     [
+      "Defense",
+      "+30",
+      8
+     ],
+     [
+      "Critical Hit Resist",
+      "+7",
+      7
+     ],
+     [
+      "Block",
+      "+10",
+      6
+     ]
+    ],
+    "accessory": [
+     [
+      "Attack",
+      "+10",
+      22
+     ],
+     [
+      "Critical Hit",
+      "+10",
+      13
+     ],
+     [
+      "Accuracy Bonus",
+      "+7",
+      10
+     ],
+     [
+      "HP",
+      "+100",
+      10
+     ],
+     [
+      "MP",
+      "+30",
+      9
+     ],
+     [
+      "Defense",
+      "+30",
+      8
+     ],
+     [
+      "Evasion Bonus",
+      "+7",
+      7
+     ],
+     [
+      "Critical Hit Resist",
+      "+7",
+      6
+     ]
+    ]
+   },
+   "theostones": [
+    {
+     "name": "Theostone: Vidar's Dignity",
+     "pct": 43,
+     "effect": "Has a 2% chance to inflict Paralyze for 3s on attack"
+    },
+    {
+     "name": "Theostone: Khrudgelmir's Silence",
+     "pct": 40,
+     "effect": "Has a 3% chance to inflict Seal for 4s on attack"
+    },
+    {
+     "name": "Theostone: Traufnir's Courage",
+     "pct": 32,
+     "effect": "Has a 1% chance to deal 10000 Fire damage to a single target on attack"
+    },
+    {
+     "name": "Theostone: Perion's Tragedy",
+     "pct": 13,
+     "effect": "Has a 3% chance to inflict Seal for 3s on attack"
+    },
+    {
+     "name": "Theostone: Sigyn's Brilliance",
+     "pct": 8,
+     "effect": "Has a 10% chance to deal 1000 Wind damage to a single target on attack"
+    },
+    {
+     "name": "Theostone: Sif's Knowledge",
+     "pct": 8,
+     "effect": "Has a 2% chance to deal 5000 Water damage to a single target on attack"
+    }
+   ],
+   "daevanionAvgNodes": {
+    "Nezekan": 64,
+    "Zikel": 63,
+    "Vaizel": 61,
+    "Triniel": 77,
+    "Ariel": 112,
+    "Azphel": 73,
+    "Marchutan": 42
+   },
+   "stigmaAvgLevels": {
+    "Vaizel's Authority": {
+     "pct": 100,
+     "avgLv": 19.0
+    },
+    "Bow of Blessing": {
+     "pct": 100,
+     "avgLv": 18.7
+    },
+    "Explosive Arrow": {
+     "pct": 100,
+     "avgLv": 18.0
+    },
+    "Supporting Fire": {
+     "pct": 100,
+     "avgLv": 18.0
+    },
+    "Griffon Arrow": {
+     "pct": 100,
+     "avgLv": 17.9
+    },
+    "Mother Nature's Breath": {
+     "pct": 74,
+     "avgLv": 4.1
+    },
+    "Ambush Kick": {
+     "pct": 45,
+     "avgLv": 0.5
+    },
+    "Stealth": {
+     "pct": 42,
+     "avgLv": 1.4
+    },
+    "Sealing Arrow": {
+     "pct": 27,
+     "avgLv": 2.4
+    },
+    "Arrow Storm": {
+     "pct": 17,
+     "avgLv": 3.9
+    }
+   },
+   "activeSkills": {
+    "Deadshot": 20.1,
+    "Drill Dart": 19.5,
+    "Burst Arrow": 19.1,
+    "Gale Arrow": 19.0,
+    "Tempest Shot": 17.6,
+    "Snipe": 17.0,
+    "Marking Shot": 13.4,
+    "Snare Shot": 12.2,
+    "Explosion Trap": 7.6,
+    "Arrow Scattershot": 16.4,
+    "Suppressing Arrow": 5.8
+   },
+   "passiveSkills": {
+    "Focused Eye": 27.4,
+    "Hunter's Resolve": 24.7,
+    "Hunter's Soul": 16.2,
+    "Concentrated Fire": 14.6,
+    "Rooting Eye": 14.3,
+    "Melee Fire": 14.0,
+    "Vigilant Eye": 13.4,
+    "Wind Vigor": 11.7,
+    "Revitalization Contract": 10.8,
+    "Unyielding Resolve": 7.9
+   },
+   "live": true,
+   "sampleSize": 86,
+   "combatPowerRange": [
+    332925,
+    391898
+   ],
+   "combatPowerMedian": 348285,
+   "avgItemLevel": 4032,
+   "wings": [
+    [
+     "Abyssal Waves Wings",
+     85
+    ],
+    [
+     "Talisra Wings",
+     8
+    ],
+    [
+     "Brawler Wings",
+     3
+    ],
+    [
+     "Azure Flame Kumiho",
+     13
+    ],
+    [
+     "Moon",
+     12
+    ]
+   ],
+   "source": "aion2tierlist.com/builds/ranger (top 86 Rangers, fetched Dec 26 2026) + live PlayNC gear check",
+   "weaponType": "Bow",
+   "offhandType": "Guard",
+   "archetype": "Ranged physical DPS",
+   "liveGearCheck": [
+    {
+     "name": "Talldos",
+     "server": "Kaisinel",
+     "pcId": 14,
+     "mainHand": "Splendent Noble Dragon Lord Bow",
+     "offHand": "Splendent Noble Dragon Lord Guard"
+    },
+    {
+     "name": "Cata",
+     "server": "Marchutan",
+     "pcId": 15,
+     "mainHand": "Splendent Horned Dragon Lord Bow",
+     "offHand": "Splendent Horned Dragon Lord Guard"
+    }
+   ],
+   "topGlobalLiveCp": 391898
+  },
+  "sorcerer": {
+   "className": "Sorcerer",
+   "bisGear": {
+    "MainHand": {
+     "item": "Splendent Horned Dragon Lord Spellbook",
+     "adoptionPct": 43,
+     "avgEnchant": 19.4,
+     "alts": [
+      "Splendent Noble Dragon Lord Spellbook 42%",
+      "Splendent Ebony Dragon Lord Spellbook 12%"
+     ]
+    },
+    "OffHand": {
+     "item": "Splendent Ebony Dragon Lord Guard",
+     "adoptionPct": 68,
+     "avgEnchant": 16.5,
+     "alts": [
+      "Splendent Noble Dragon Lord Guard 11%",
+      "Splendent Horned Dragon Lord Guard 9%"
+     ]
+    },
+    "Helm": {
+     "item": "Splendent Wise Dragon Lord Helm",
+     "adoptionPct": 62,
+     "avgEnchant": 15.6,
+     "alts": [
+      "Nuakum Helm 15%",
+      "Ancient Spirit Helm 7%"
+     ]
+    },
+    "Pauldrons": {
+     "item": "Splendent Wise Dragon Lord Pauldrons",
+     "adoptionPct": 37,
+     "avgEnchant": 17.0,
+     "alts": [
+      "Splendent Horned Dragon Lord Pauldrons 16%",
+      "Splendent Noble Dragon Lord Pauldrons 14%"
+     ]
+    },
+    "Chest": {
+     "item": "Splendent Wise Dragon Lord Breastplate",
+     "adoptionPct": 31,
+     "avgEnchant": 17.7,
+     "alts": [
+      "Ancient Spirit Breastplate 23%",
+      "Splendent Horned Dragon Lord Breastplate 17%"
+     ]
+    },
+    "Legs": {
+     "item": "Splendent Ebony Dragon Lord Greaves",
+     "adoptionPct": 64,
+     "avgEnchant": 15.6,
+     "alts": [
+      "Nuakum Greaves 15%",
+      "Ancient Spirit Greaves 7%"
+     ]
+    },
+    "Gloves": {
+     "item": "Splendent Wise Dragon Lord Gloves",
+     "adoptionPct": 67,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Nuakum Gloves 22%",
+      "Splendent Dark Dragon Lord Gloves 6%"
+     ]
+    },
+    "Boots": {
+     "item": "Splendent Wise Dragon Lord Boots",
+     "adoptionPct": 62,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Nuakum Boots 23%",
+      "Splendent Dark Dragon Lord Boots 10%"
+     ]
+    },
+    "Cloak": {
+     "item": "Splendent Wise Dragon Lord Cloak",
+     "adoptionPct": 69,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Nuakum Cloak 16%",
+      "Splendent Dark Dragon Lord Cloak 9%"
+     ]
+    },
+    "Belt": {
+     "item": "Noble Belt",
+     "adoptionPct": 89,
+     "avgEnchant": 9.1,
+     "alts": [
+      "Fighting Spirit Belt 11%"
+     ]
+    },
+    "Necklace": {
+     "item": "Splendent Ebony Dragon Lord Necklace",
+     "adoptionPct": 99,
+     "avgEnchant": 15.0,
+     "alts": []
+    },
+    "Earrings": {
+     "item": "Splendent Ebony Dragon Lord Earrings",
+     "adoptionPct": 98,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Afflicted Bakarma Earrings 5%"
+     ]
+    },
+    "Rings": {
+     "item": "Splendent Ebony Dragon Lord Ring",
+     "adoptionPct": 100,
+     "avgEnchant": 15.0,
+     "alts": []
+    },
+    "Bracelets": {
+     "item": "Ludra's Bracelet",
+     "adoptionPct": 100,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Abyssal Bracelet 15%"
+     ]
+    },
+    "Amulet": {
+     "item": "Revelation Amulet",
+     "adoptionPct": 77,
+     "avgEnchant": 9.0,
+     "alts": [
+      "Fierce Battle Amulet 23%"
+     ]
+    },
+    "Runes": {
+     "item": "Clash Rune",
+     "adoptionPct": 88,
+     "avgEnchant": 5.5,
+     "alts": [
+      "Devotion Rune 14%"
+     ]
+    },
+    "Arcana": {
+     "item": "Bell of Punishment",
+     "adoptionPct": 74,
+     "avgEnchant": 4.9,
+     "alts": [
+      "Scales of Punishment 73%",
+      "Chalice of Vigor 64%"
+     ]
+    },
+    "Wings": {
+     "item": "Abyssal Waves Wings",
+     "adoptionPct": 69
+    }
+   },
+   "manastones": {
+    "weapon": [
+     [
+      "Attack",
+      "+10",
+      20
+     ],
+     [
+      "Critical Hit",
+      "+10",
+      12
+     ],
+     [
+      "MP",
+      "+30",
+      9
+     ],
+     [
+      "Accuracy Bonus",
+      "+7",
+      8
+     ],
+     [
+      "HP",
+      "+100",
+      8
+     ],
+     [
+      "Evasion Bonus",
+      "+7",
+      8
+     ],
+     [
+      "Defense",
+      "+30",
+      7
+     ],
+     [
+      "Block",
+      "+10",
+      6
+     ]
+    ],
+    "armor": [
+     [
+      "Attack",
+      "+10",
+      22
+     ],
+     [
+      "Critical Hit",
+      "+15",
+      12
+     ],
+     [
+      "HP",
+      "+50",
+      10
+     ],
+     [
+      "Accuracy Bonus",
+      "+7",
+      10
+     ],
+     [
+      "MP",
+      "+30",
+      9
+     ],
+     [
+      "Defense",
+      "+30",
+      7
+     ],
+     [
+      "Critical Hit Resist",
+      "+7",
+      7
+     ],
+     [
+      "Block",
+      "+10",
+      6
+     ]
+    ],
+    "accessory": [
+     [
+      "Attack",
+      "+10",
+      22
+     ],
+     [
+      "Critical Hit",
+      "+15",
+      12
+     ],
+     [
+      "Accuracy Bonus",
+      "+10",
+      10
+     ],
+     [
+      "HP",
+      "+50",
+      9
+     ],
+     [
+      "MP",
+      "+30",
+      9
+     ],
+     [
+      "Defense",
+      "+30",
+      7
+     ],
+     [
+      "Critical Hit Resist",
+      "+7",
+      7
+     ],
+     [
+      "Evasion Bonus",
+      "+7",
+      6
+     ]
+    ]
+   },
+   "theostones": [
+    {
+     "name": "Theostone: Khrudgelmir's Silence",
+     "pct": 38,
+     "effect": "Has a 3% chance to inflict Seal for 4s on attack"
+    },
+    {
+     "name": "Theostone: Vidar's Dignity",
+     "pct": 38,
+     "effect": "Has a 2% chance to inflict Paralyze for 3s on attack"
+    },
+    {
+     "name": "Theostone: Traufnir's Courage",
+     "pct": 37,
+     "effect": "Has a 1% chance to deal 10000 Fire damage to a single target on attack"
+    },
+    {
+     "name": "Theostone: Perion's Tragedy",
+     "pct": 12,
+     "effect": "Has a 3% chance to inflict Seal for 3s on attack"
+    },
+    {
+     "name": "Theostone: Nua's Scheme",
+     "pct": 11,
+     "effect": "Has a 2% chance to inflict Paralyze for 2s on attack"
+    },
+    {
+     "name": "Theostone: Zikel's Vestige",
+     "pct": 10,
+     "effect": "Has a 1% chance to deal 5000 Fire damage to a single target on attack"
+    }
+   ],
+   "daevanionAvgNodes": {
+    "Nezekan": 65,
+    "Zikel": 61,
+    "Vaizel": 62,
+    "Triniel": 76,
+    "Ariel": 112,
+    "Azphel": 70,
+    "Marchutan": 38
+   },
+   "stigmaAvgLevels": {
+    "Element Enhancement": {
+     "pct": 100,
+     "avgLv": 19.8
+    },
+    "Fire Wall": {
+     "pct": 100,
+     "avgLv": 18.1
+    },
+    "Delayed Explosion": {
+     "pct": 100,
+     "avgLv": 17.8
+    },
+    "Cold Storm": {
+     "pct": 99,
+     "avgLv": 17.8
+    },
+    "Steel Barrier": {
+     "pct": 99,
+     "avgLv": 15.6
+    },
+    "Hibernation": {
+     "pct": 96,
+     "avgLv": 1.6
+    },
+    "Arctic Armor": {
+     "pct": 93,
+     "avgLv": 3.0
+    },
+    "Soul Freeze": {
+     "pct": 70,
+     "avgLv": 1.2
+    },
+    "Glacial Smite": {
+     "pct": 56,
+     "avgLv": 6.6
+    },
+    "Assault Bombardment": {
+     "pct": 21,
+     "avgLv": 7.1
+    }
+   },
+   "activeSkills": {
+    "Hellfire": 20.5,
+    "Wish of Concentration": 20.3,
+    "Blaze": 19.5,
+    "Bittercold Wind": 19.1,
+    "Firestorm": 18.3,
+    "Winter's Shackles": 18.0,
+    "Flame Arrow": 17.0,
+    "Frost Burst": 12.7,
+    "Ice Chain": 12.0,
+    "Frost": 12.0,
+    "Flame Scattershot": 10.5
+   },
+   "passiveSkills": {
+    "Robe of Flame": 27.8,
+    "Fire Mark": 16.1,
+    "Grace of Enhancement": 14.9,
+    "Robe of Earth": 14.9,
+    "Vitality Evaporation": 14.8,
+    "Robe of Cold": 14.6,
+    "Cold Snap": 12.4,
+    "Absorb Essence": 11.0,
+    "Revitalization Contract": 10.8,
+    "Grace of Resistance": 7.9
+   },
+   "live": true,
+   "sampleSize": 81,
+   "combatPowerRange": [
+    326768,
+    394857
+   ],
+   "combatPowerMedian": 344201,
+   "avgItemLevel": 3992,
+   "wings": [
+    [
+     "Abyssal Waves Wings",
+     69
+    ],
+    [
+     "Talisra Wings",
+     23
+    ],
+    [
+     "Brawler Wings",
+     5
+    ],
+    [
+     "Goodnight Teddy Bear",
+     12
+    ],
+    [
+     "Moon",
+     9
+    ]
+   ],
+   "source": "aion2tierlist.com/builds/sorcerer (top 81 Sorcerers, fetched Dec 26 2026) + live PlayNC gear check",
+   "weaponType": "Spellbook",
+   "offhandType": "Guard",
+   "archetype": "Magic DPS",
+   "liveGearCheck": [
+    {
+     "name": "Darkestry",
+     "server": "Kaisinel",
+     "pcId": 26,
+     "mainHand": "Splendent Noble Dragon Lord Spellbook",
+     "offHand": "Splendent Noble Dragon Lord Guard"
+    },
+    {
+     "name": "iFly",
+     "server": "Lumiel",
+     "pcId": 28,
+     "mainHand": "Splendent Horned Dragon Lord Spellbook",
+     "offHand": "Splendent Horned Dragon Lord Guard"
+    }
+   ],
+   "topGlobalLiveCp": 394857
+  },
+  "spiritmaster": {
+   "className": "Spiritmaster",
+   "bisGear": {
+    "MainHand": {
+     "item": "Splendent Ebony Dragon Lord Orb",
+     "adoptionPct": 36,
+     "avgEnchant": 18.1,
+     "alts": [
+      "Splendent Noble Dragon Lord Orb 27%",
+      "Splendent Horned Dragon Lord Orb 27%"
+     ]
+    },
+    "OffHand": {
+     "item": "Splendent Ebony Dragon Lord Guard",
+     "adoptionPct": 79,
+     "avgEnchant": 15.8,
+     "alts": [
+      "Ludra's Heart 5%"
+     ]
+    },
+    "Helm": {
+     "item": "Splendent Ebony Dragon Lord Helm",
+     "adoptionPct": 49,
+     "avgEnchant": 15.3,
+     "alts": [
+      "Nuakum Helm 27%",
+      "Splendent White Dragon Lord Helm 13%"
+     ]
+    },
+    "Pauldrons": {
+     "item": "Splendent Ebony Dragon Lord Pauldrons",
+     "adoptionPct": 37,
+     "avgEnchant": 16.8,
+     "alts": [
+      "Ancient Spirit Pauldrons 26%",
+      "Nuakum Pauldrons 10%"
+     ]
+    },
+    "Chest": {
+     "item": "Splendent Wise Dragon Lord Breastplate",
+     "adoptionPct": 31,
+     "avgEnchant": 16.8,
+     "alts": [
+      "Ancient Spirit Breastplate 23%",
+      "Nuakum Breastplate 19%"
+     ]
+    },
+    "Legs": {
+     "item": "Splendent Ebony Dragon Lord Greaves",
+     "adoptionPct": 50,
+     "avgEnchant": 15.6,
+     "alts": [
+      "Nuakum Greaves 24%",
+      "Ancient Spirit Greaves 13%"
+     ]
+    },
+    "Gloves": {
+     "item": "Splendent Ebony Dragon Lord Gloves",
+     "adoptionPct": 56,
+     "avgEnchant": 14.9,
+     "alts": [
+      "Nuakum Gloves 23%",
+      "Splendent Dark Dragon Lord Gloves 10%"
+     ]
+    },
+    "Boots": {
+     "item": "Splendent Ebony Dragon Lord Boots",
+     "adoptionPct": 46,
+     "avgEnchant": 14.9,
+     "alts": [
+      "Nuakum Boots 31%",
+      "Durvati Boots 13%"
+     ]
+    },
+    "Cloak": {
+     "item": "Splendent Ebony Dragon Lord Cloak",
+     "adoptionPct": 53,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Nuakum Cloak 24%",
+      "Splendent White Dragon Lord Cloak 12%"
+     ]
+    },
+    "Belt": {
+     "item": "Noble Belt",
+     "adoptionPct": 97,
+     "avgEnchant": 9.8,
+     "alts": []
+    },
+    "Necklace": {
+     "item": "Splendent Ebony Dragon Lord Necklace",
+     "adoptionPct": 87,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Afflicted Bakarma Necklace 6%",
+      "Enraged Kromede Necklace 5%"
+     ]
+    },
+    "Earrings": {
+     "item": "Splendent Ebony Dragon Lord Earrings",
+     "adoptionPct": 91,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Afflicted Bakarma Earrings 10%"
+     ]
+    },
+    "Rings": {
+     "item": "Splendent Ebony Dragon Lord Ring",
+     "adoptionPct": 96,
+     "avgEnchant": 15.0,
+     "alts": []
+    },
+    "Bracelets": {
+     "item": "Ludra's Bracelet",
+     "adoptionPct": 100,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Abyssal Bracelet 36%"
+     ]
+    },
+    "Amulet": {
+     "item": "Revelation Amulet",
+     "adoptionPct": 88,
+     "avgEnchant": 9.2,
+     "alts": [
+      "Fierce Battle Amulet 12%"
+     ]
+    },
+    "Runes": {
+     "item": "Clash Rune",
+     "adoptionPct": 96,
+     "avgEnchant": 5.5,
+     "alts": []
+    },
+    "Arcana": {
+     "item": "Bell of Punishment",
+     "adoptionPct": 82,
+     "avgEnchant": 4.9,
+     "alts": [
+      "Scales of Punishment 82%",
+      "Compass of Punishment 73%"
+     ]
+    },
+    "Wings": {
+     "item": "Abyssal Waves Wings",
+     "adoptionPct": 72
+    }
+   },
+   "manastones": {
+    "weapon": [
+     [
+      "Attack",
+      "+10",
+      24
+     ],
+     [
+      "Accuracy Bonus",
+      "+10",
+      12
+     ],
+     [
+      "Critical Hit",
+      "+10",
+      10
+     ],
+     [
+      "HP",
+      "+100",
+      9
+     ],
+     [
+      "MP",
+      "+30",
+      8
+     ],
+     [
+      "Critical Hit Resist",
+      "+7",
+      7
+     ],
+     [
+      "Block",
+      "+20",
+      7
+     ],
+     [
+      "Defense",
+      "+30",
+      7
+     ]
+    ],
+    "armor": [
+     [
+      "Attack",
+      "+10",
+      24
+     ],
+     [
+      "Critical Hit",
+      "+7",
+      11
+     ],
+     [
+      "HP",
+      "+50",
+      10
+     ],
+     [
+      "Accuracy Bonus",
+      "+10",
+      10
+     ],
+     [
+      "MP",
+      "+30",
+      8
+     ],
+     [
+      "Block",
+      "+10",
+      8
+     ],
+     [
+      "Evasion Bonus",
+      "+7",
+      7
+     ],
+     [
+      "Critical Hit Resist",
+      "+7",
+      7
+     ]
+    ],
+    "accessory": [
+     [
+      "Attack",
+      "+10",
+      24
+     ],
+     [
+      "Critical Hit",
+      "+10",
+      11
+     ],
+     [
+      "Accuracy Bonus",
+      "+7",
+      11
+     ],
+     [
+      "HP",
+      "+50",
+      10
+     ],
+     [
+      "MP",
+      "+30",
+      8
+     ],
+     [
+      "Defense",
+      "+30",
+      8
+     ],
+     [
+      "Critical Hit Resist",
+      "+7",
+      7
+     ],
+     [
+      "Evasion Bonus",
+      "+10",
+      7
+     ]
+    ]
+   },
+   "theostones": [
+    {
+     "name": "Theostone: Vidar's Dignity",
+     "pct": 37,
+     "effect": "Has a 2% chance to inflict Paralyze for 3s on attack"
+    },
+    {
+     "name": "Theostone: Khrudgelmir's Silence",
+     "pct": 33,
+     "effect": "Has a 3% chance to inflict Seal for 4s on attack"
+    },
+    {
+     "name": "Theostone: Traufnir's Courage",
+     "pct": 30,
+     "effect": "Has a 1% chance to deal 10000 Fire damage to a single target on attack"
+    },
+    {
+     "name": "Theostone: Perion's Tragedy",
+     "pct": 16,
+     "effect": "Has a 3% chance to inflict Seal for 3s on attack"
+    },
+    {
+     "name": "Theostone: Sif's Knowledge",
+     "pct": 13,
+     "effect": "Has a 2% chance to deal 5000 Water damage to a single target on attack"
+    },
+    {
+     "name": "Theostone: Nua's Scheme",
+     "pct": 10,
+     "effect": "Has a 2% chance to inflict Paralyze for 2s on attack"
+    }
+   ],
+   "daevanionAvgNodes": {
+    "Nezekan": 63,
+    "Zikel": 62,
+    "Vaizel": 63,
+    "Triniel": 75,
+    "Ariel": 111,
+    "Azphel": 70,
+    "Marchutan": 38
+   },
+   "stigmaAvgLevels": {
+    "Enhance: Spirit's Benediction": {
+     "pct": 100,
+     "avgLv": 19.8
+    },
+    "Summon: Ancient Spirit": {
+     "pct": 100,
+     "avgLv": 19.7
+    },
+    "Jointstrike: Corrode": {
+     "pct": 100,
+     "avgLv": 18.2
+    },
+    "Flame Blessing": {
+     "pct": 100,
+     "avgLv": 17.9
+    },
+    "Jointstrike: Destructive Attack": {
+     "pct": 92,
+     "avgLv": 14.2
+    },
+    "Siphon": {
+     "pct": 90,
+     "avgLv": 8.1
+    },
+    "Command: Proxy": {
+     "pct": 85,
+     "avgLv": 2.0
+    },
+    "Seize Magic": {
+     "pct": 44,
+     "avgLv": 1.8
+    },
+    "Kaisinel's Power": {
+     "pct": 23,
+     "avgLv": 1.1
+    },
+    "Magic Block": {
+     "pct": 18,
+     "avgLv": 4.3
+    }
+   },
+   "activeSkills": {
+    "Elemental Fusion": 20.7,
+    "Combustion": 20.5,
+    "Summon: Fire Spirit": 19.8,
+    "Summon: Water Spirit": 16.5,
+    "Jointstrike: Curse": 15.5,
+    "Cold Shock": 15.5,
+    "Dimensional Control": 15.5,
+    "Summon: Earth Spirit": 14.8,
+    "Soul's Cry": 6.8,
+    "Summon: Wind Spirit": 9.2,
+    "Rapid Scattershot": 7.5
+   },
+   "passiveSkills": {
+    "Spirit Strike": 25.8,
+    "Mental Focus": 23.8,
+    "Element Unification": 19.7,
+    "Spirit's Descent": 17.3,
+    "Corrode": 16.7,
+    "Spirit Revitalization": 16.0,
+    "Spirit Protection": 15.0,
+    "Consecutive Countercurrent": 13.9,
+    "Revitalization Contract": 10.6,
+    "Spirit Communion": 10.1
+   },
+   "live": true,
+   "sampleSize": 78,
+   "combatPowerRange": [
+    315031,
+    389759
+   ],
+   "combatPowerMedian": 331434,
+   "avgItemLevel": 3918,
+   "wings": [
+    [
+     "Abyssal Waves Wings",
+     72
+    ],
+    [
+     "Talisra Wings",
+     15
+    ],
+    [
+     "Dark Veil Wings",
+     5
+    ],
+    [
+     "Azure Flame Kumiho",
+     14
+    ],
+    [
+     "Moon",
+     9
+    ]
+   ],
+   "source": "aion2tierlist.com/builds/spiritmaster (top 78 Spiritmasters, fetched Dec 26 2026) + live PlayNC gear check",
+   "weaponType": "Orb",
+   "offhandType": "Guard",
+   "archetype": "Magic DPS / summoner",
+   "liveGearCheck": [
+    {
+     "name": "CodeNameL",
+     "server": "Ariel",
+     "pcId": 21,
+     "mainHand": "Splendent Noble Dragon Lord Orb",
+     "offHand": "Splendent Noble Dragon Lord Guard"
+    },
+    {
+     "name": "Sasami",
+     "server": "Nezekan",
+     "pcId": 22,
+     "mainHand": "Splendent Noble Dragon Lord Orb",
+     "offHand": "Splendent Noble Dragon Lord Guard"
+    }
+   ],
+   "topGlobalLiveCp": 389759
+  },
+  "cleric": {
+   "className": "Cleric",
+   "bisGear": {
+    "MainHand": {
+     "item": "Splendent Noble Dragon Lord Mace",
+     "adoptionPct": 34,
+     "avgEnchant": 18.8,
+     "alts": [
+      "Splendent Horned Dragon Lord Mace 34%",
+      "Splendent Ebony Dragon Lord Mace 24%"
+     ]
+    },
+    "OffHand": {
+     "item": "Splendent Wise Dragon Lord Guard",
+     "adoptionPct": 61,
+     "avgEnchant": 16.3,
+     "alts": [
+      "Ludra's Heart 11%",
+      "Ancient Spirit Guard 7%"
+     ]
+    },
+    "Helm": {
+     "item": "Splendent Wise Dragon Lord Helm",
+     "adoptionPct": 37,
+     "avgEnchant": 15.9,
+     "alts": [
+      "Nuakum Helm 33%",
+      "Ancient Spirit Helm 15%"
+     ]
+    },
+    "Pauldrons": {
+     "item": "Ancient Spirit Pauldrons",
+     "adoptionPct": 29,
+     "avgEnchant": 16.9,
+     "alts": [
+      "Splendent Wise Dragon Lord Pauldrons 26%",
+      "Nuakum Pauldrons 21%"
+     ]
+    },
+    "Chest": {
+     "item": "Ancient Spirit Breastplate",
+     "adoptionPct": 35,
+     "avgEnchant": 17.0,
+     "alts": [
+      "Splendent Wise Dragon Lord Breastplate 23%",
+      "Nuakum Breastplate 20%"
+     ]
+    },
+    "Legs": {
+     "item": "Nuakum Greaves",
+     "adoptionPct": 35,
+     "avgEnchant": 15.9,
+     "alts": [
+      "Splendent Wise Dragon Lord Greaves 33%",
+      "Ancient Spirit Greaves 16%"
+     ]
+    },
+    "Gloves": {
+     "item": "Nuakum Gloves",
+     "adoptionPct": 43,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Splendent Wise Dragon Lord Gloves 39%",
+      "Durvati Gloves 13%"
+     ]
+    },
+    "Boots": {
+     "item": "Nuakum Boots",
+     "adoptionPct": 41,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Splendent Wise Dragon Lord Boots 35%",
+      "Durvati Boots 16%"
+     ]
+    },
+    "Cloak": {
+     "item": "Splendent Wise Dragon Lord Cloak",
+     "adoptionPct": 40,
+     "avgEnchant": 14.9,
+     "alts": [
+      "Nuakum Cloak 37%",
+      "Splendent Dark Dragon Lord Cloak 12%"
+     ]
+    },
+    "Belt": {
+     "item": "Noble Belt",
+     "adoptionPct": 99,
+     "avgEnchant": 9.9,
+     "alts": []
+    },
+    "Necklace": {
+     "item": "Splendent Wise Dragon Lord Necklace",
+     "adoptionPct": 77,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Afflicted Bakarma Necklace 15%",
+      "Splendent Dark Dragon Lord Necklace 6%"
+     ]
+    },
+    "Earrings": {
+     "item": "Splendent Wise Dragon Lord Earrings",
+     "adoptionPct": 76,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Afflicted Bakarma Earrings 22%",
+      "Splendent Dark Dragon Lord Earrings 12%"
+     ]
+    },
+    "Rings": {
+     "item": "Splendent Wise Dragon Lord Ring",
+     "adoptionPct": 93,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Splendent Dark Dragon Lord Ring 5%"
+     ]
+    },
+    "Bracelets": {
+     "item": "Ludra's Bracelet",
+     "adoptionPct": 100,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Abyssal Bracelet 23%"
+     ]
+    },
+    "Amulet": {
+     "item": "Revelation Amulet",
+     "adoptionPct": 94,
+     "avgEnchant": 9.6,
+     "alts": [
+      "Fierce Battle Amulet 5%"
+     ]
+    },
+    "Runes": {
+     "item": "Clash Rune",
+     "adoptionPct": 95,
+     "avgEnchant": 5.4,
+     "alts": [
+      "Devotion Rune 5%"
+     ]
+    },
+    "Arcana": {
+     "item": "Scales of Punishment",
+     "adoptionPct": 85,
+     "avgEnchant": 4.9,
+     "alts": [
+      "Bell of Punishment 80%",
+      "Mirror of Punishment 68%"
+     ]
+    },
+    "Wings": {
+     "item": "Abyssal Waves Wings",
+     "adoptionPct": 70
+    }
+   },
+   "manastones": {
+    "weapon": [
+     [
+      "Attack",
+      "+10",
+      20
+     ],
+     [
+      "Critical Hit",
+      "+7",
+      12
+     ],
+     [
+      "HP",
+      "+50",
+      9
+     ],
+     [
+      "Defense",
+      "+30",
+      9
+     ],
+     [
+      "Accuracy Bonus",
+      "+7",
+      9
+     ],
+     [
+      "MP",
+      "+30",
+      9
+     ],
+     [
+      "Block",
+      "+20",
+      8
+     ],
+     [
+      "Critical Hit Resist",
+      "+7",
+      7
+     ]
+    ],
+    "armor": [
+     [
+      "Attack",
+      "+10",
+      20
+     ],
+     [
+      "Critical Hit",
+      "+7",
+      12
+     ],
+     [
+      "Block",
+      "+15",
+      11
+     ],
+     [
+      "HP",
+      "+100",
+      11
+     ],
+     [
+      "Accuracy Bonus",
+      "+7",
+      9
+     ],
+     [
+      "MP",
+      "+30",
+      8
+     ],
+     [
+      "Critical Hit Resist",
+      "+7",
+      8
+     ],
+     [
+      "Defense",
+      "+30",
+      7
+     ]
+    ],
+    "accessory": [
+     [
+      "Attack",
+      "+10",
+      22
+     ],
+     [
+      "Critical Hit",
+      "+15",
+      11
+     ],
+     [
+      "Block",
+      "+10",
+      10
+     ],
+     [
+      "MP",
+      "+30",
+      9
+     ],
+     [
+      "HP",
+      "+50",
+      9
+     ],
+     [
+      "Defense",
+      "+30",
+      8
+     ],
+     [
+      "Accuracy Bonus",
+      "+10",
+      8
+     ],
+     [
+      "Critical Hit Resist",
+      "+7",
+      7
+     ]
+    ]
+   },
+   "theostones": [
+    {
+     "name": "Theostone: Khrudgelmir's Silence",
+     "pct": 33,
+     "effect": "Has a 3% chance to inflict Seal for 4s on attack"
+    },
+    {
+     "name": "Theostone: Perion's Tragedy",
+     "pct": 22,
+     "effect": "Has a 3% chance to inflict Seal for 3s on attack"
+    },
+    {
+     "name": "Theostone: Vidar's Dignity",
+     "pct": 19,
+     "effect": "Has a 2% chance to inflict Paralyze for 3s on attack"
+    },
+    {
+     "name": "Theostone: Nua's Scheme",
+     "pct": 18,
+     "effect": "Has a 2% chance to inflict Paralyze for 2s on attack"
+    },
+    {
+     "name": "Theostone: Traufnir's Courage",
+     "pct": 18,
+     "effect": "Has a 1% chance to deal 10000 Fire damage to a single target on attack"
+    },
+    {
+     "name": "Theostone: Fasimedes's Dignity",
+     "pct": 7,
+     "effect": "Has a 3% chance to inflict Stun for 2s on attack"
+    }
+   ],
+   "daevanionAvgNodes": {
+    "Nezekan": 64,
+    "Zikel": 61,
+    "Vaizel": 61,
+    "Triniel": 75,
+    "Ariel": 112,
+    "Azphel": 70,
+    "Marchutan": 44
+   },
+   "stigmaAvgLevels": {
+    "Earth Punishment": {
+     "pct": 100,
+     "avgLv": 19.0
+    },
+    "Noble Aura": {
+     "pct": 100,
+     "avgLv": 18.4
+    },
+    "Prayer of Amplification": {
+     "pct": 100,
+     "avgLv": 18.4
+    },
+    "Light of Protection": {
+     "pct": 98,
+     "avgLv": 15.8
+    },
+    "Salvation": {
+     "pct": 98,
+     "avgLv": 5.8
+    },
+    "Yustiel's Power": {
+     "pct": 91,
+     "avgLv": 8.8
+    },
+    "Benevolence": {
+     "pct": 59,
+     "avgLv": 6.7
+    },
+    "Absolution": {
+     "pct": 57,
+     "avgLv": 3.2
+    },
+    "Voice of Doom": {
+     "pct": 51,
+     "avgLv": 11.7
+    },
+    "Summon Resurrection": {
+     "pct": 51,
+     "avgLv": 3.9
+    },
+    "Assault Mark": {
+     "pct": 18,
+     "avgLv": 9.1
+    },
+    "Power Burst": {
+     "pct": 17,
+     "avgLv": 8.4
+    }
+   },
+   "activeSkills": {
+    "Condemnation": 20.0,
+    "Bolt": 19.3,
+    "Radiant Recovery": 18.7,
+    "Divine Aura": 18.4,
+    "Judgment Thunder": 17.8,
+    "Earth's Retribution": 17.8,
+    "Light of Regeneration": 16.8,
+    "Healing Light": 15.9,
+    "Chain of Torment": 14.4,
+    "Debilitating Mark": 14.1,
+    "Lightning Strike Scattershot": 9.0
+   },
+   "passiveSkills": {
+    "Empyrean Lord's Grace": 22.9,
+    "Earth's Grace": 22.3,
+    "Radiant Benediction": 18.0,
+    "Healing Enhancement": 16.1,
+    "Immortal Veil": 15.8,
+    "Warm Benediction": 15.7,
+    "Survival Willpower": 12.8,
+    "Prayer of Concentration": 9.3,
+    "Empyrean Lords' Benediction": 6.8,
+    "Heal Block": 4.3
+   },
+   "live": true,
+   "sampleSize": 82,
+   "combatPowerRange": [
+    314076,
+    420811
+   ],
+   "combatPowerMedian": 327258,
+   "avgItemLevel": 3909,
+   "wings": [
+    [
+     "Abyssal Waves Wings",
+     70
+    ],
+    [
+     "Talisra Wings",
+     21
+    ],
+    [
+     "Brawler Wings",
+     4
+    ],
+    [
+     "Moon",
+     11
+    ],
+    [
+     "Babymeow",
+     7
+    ]
+   ],
+   "source": "aion2tierlist.com/builds/cleric (top 82 Clerics, fetched Dec 26 2026) + live PlayNC gear check",
+   "weaponType": "Mace",
+   "offhandType": "Guard",
+   "archetype": "Healer / support",
+   "liveGearCheck": [
+    {
+     "name": "Neverpaws",
+     "server": "Israphel",
+     "pcId": 32,
+     "mainHand": "Splendent Horned Dragon Lord Mace",
+     "offHand": "Splendent Horned Dragon Lord Guard"
+    },
+    {
+     "name": "Caizhi",
+     "server": "Lumiel",
+     "pcId": 32,
+     "mainHand": "Splendent Horned Dragon Lord Mace",
+     "offHand": "Splendent Horned Dragon Lord Guard"
+    }
+   ],
+   "topGlobalLiveCp": 420811
+  },
+  "chanter": {
+   "className": "Chanter",
+   "bisGear": {
+    "MainHand": {
+     "item": "Splendent Horned Dragon Lord Staff",
+     "adoptionPct": 28,
+     "avgEnchant": 18.6,
+     "alts": [
+      "Splendent Ebony Dragon Lord Staff 27%",
+      "Splendent Noble Dragon Lord Staff 27%"
+     ]
+    },
+    "OffHand": {
+     "item": "Splendent Ebony Dragon Lord Guard",
+     "adoptionPct": 60,
+     "avgEnchant": 16.8,
+     "alts": [
+      "Ancient Spirit Guard 17%",
+      "Demonic Dragon Lord Guard 7%"
+     ]
+    },
+    "Helm": {
+     "item": "Splendent Ebony Dragon Lord Helm",
+     "adoptionPct": 39,
+     "avgEnchant": 16.1,
+     "alts": [
+      "Nuakum Helm 28%",
+      "Ancient Spirit Helm 17%"
+     ]
+    },
+    "Pauldrons": {
+     "item": "Ancient Spirit Pauldrons",
+     "adoptionPct": 34,
+     "avgEnchant": 17.1,
+     "alts": [
+      "Splendent Ebony Dragon Lord Pauldrons 26%",
+      "Nuakum Pauldrons 19%"
+     ]
+    },
+    "Chest": {
+     "item": "Ancient Spirit Breastplate",
+     "adoptionPct": 38,
+     "avgEnchant": 17.1,
+     "alts": [
+      "Nuakum Breastplate 24%",
+      "Splendent Ebony Dragon Lord Breastplate 24%"
+     ]
+    },
+    "Legs": {
+     "item": "Nuakum Greaves",
+     "adoptionPct": 32,
+     "avgEnchant": 16.0,
+     "alts": [
+      "Splendent Ebony Dragon Lord Greaves 29%",
+      "Ancient Spirit Greaves 20%"
+     ]
+    },
+    "Gloves": {
+     "item": "Splendent Ebony Dragon Lord Gloves",
+     "adoptionPct": 38,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Nuakum Gloves 35%",
+      "Durvati Gloves 20%"
+     ]
+    },
+    "Boots": {
+     "item": "Nuakum Boots",
+     "adoptionPct": 43,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Splendent Ebony Dragon Lord Boots 31%",
+      "Durvati Boots 20%"
+     ]
+    },
+    "Cloak": {
+     "item": "Splendent Ebony Dragon Lord Cloak",
+     "adoptionPct": 45,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Nuakum Cloak 28%",
+      "Durvati Cloak 17%"
+     ]
+    },
+    "Belt": {
+     "item": "Noble Belt",
+     "adoptionPct": 96,
+     "avgEnchant": 9.7,
+     "alts": []
+    },
+    "Necklace": {
+     "item": "Splendent Ebony Dragon Lord Necklace",
+     "adoptionPct": 76,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Afflicted Bakarma Necklace 19%"
+     ]
+    },
+    "Earrings": {
+     "item": "Splendent Ebony Dragon Lord Earrings",
+     "adoptionPct": 76,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Afflicted Bakarma Earrings 24%",
+      "Enraged Kromede Earrings 5%"
+     ]
+    },
+    "Rings": {
+     "item": "Splendent Ebony Dragon Lord Ring",
+     "adoptionPct": 92,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Afflicted Bakarma Ring 9%"
+     ]
+    },
+    "Bracelets": {
+     "item": "Ludra's Bracelet",
+     "adoptionPct": 100,
+     "avgEnchant": 15.0,
+     "alts": [
+      "Abyssal Bracelet 21%"
+     ]
+    },
+    "Amulet": {
+     "item": "Revelation Amulet",
+     "adoptionPct": 91,
+     "avgEnchant": 9.6,
+     "alts": [
+      "Fierce Battle Amulet 9%"
+     ]
+    },
+    "Runes": {
+     "item": "Clash Rune",
+     "adoptionPct": 98,
+     "avgEnchant": 5.7,
+     "alts": []
+    },
+    "Arcana": {
+     "item": "Scales of Punishment",
+     "adoptionPct": 89,
+     "avgEnchant": 4.9,
+     "alts": [
+      "Bell of Punishment 82%",
+      "Mirror of Punishment 78%"
+     ]
+    },
+    "Wings": {
+     "item": "Abyssal Waves Wings",
+     "adoptionPct": 71
+    }
+   },
+   "manastones": {
+    "weapon": [
+     [
+      "Attack",
+      "+10",
+      26
+     ],
+     [
+      "HP",
+      "+50",
+      11
+     ],
+     [
+      "Critical Hit",
+      "+7",
+      10
+     ],
+     [
+      "Accuracy Bonus",
+      "+7",
+      10
+     ],
+     [
+      "Critical Hit Resist",
+      "+7",
+      7
+     ],
+     [
+      "MP",
+      "+50",
+      7
+     ],
+     [
+      "Defense",
+      "+30",
+      7
+     ],
+     [
+      "Block",
+      "+10",
+      6
+     ]
+    ],
+    "armor": [
+     [
+      "Attack",
+      "+10",
+      23
+     ],
+     [
+      "Critical Hit",
+      "+10",
+      13
+     ],
+     [
+      "HP",
+      "+50",
+      10
+     ],
+     [
+      "Accuracy Bonus",
+      "+7",
+      9
+     ],
+     [
+      "Defense",
+      "+30",
+      9
+     ],
+     [
+      "MP",
+      "+30",
+      8
+     ],
+     [
+      "Block",
+      "+15",
+      8
+     ],
+     [
+      "Evasion Bonus",
+      "+7",
+      6
+     ]
+    ],
+    "accessory": [
+     [
+      "Attack",
+      "+10",
+      24
+     ],
+     [
+      "Critical Hit",
+      "+7",
+      13
+     ],
+     [
+      "HP",
+      "+50",
+      9
+     ],
+     [
+      "Accuracy Bonus",
+      "+7",
+      9
+     ],
+     [
+      "MP",
+      "+30",
+      9
+     ],
+     [
+      "Defense",
+      "+30",
+      7
+     ],
+     [
+      "Critical Hit Resist",
+      "+7",
+      7
+     ],
+     [
+      "Block",
+      "+10",
+      7
+     ]
+    ]
+   },
+   "theostones": [
+    {
+     "name": "Theostone: Khrudgelmir's Silence",
+     "pct": 31,
+     "effect": "Has a 3% chance to inflict Seal for 4s on attack"
+    },
+    {
+     "name": "Theostone: Nua's Scheme",
+     "pct": 28,
+     "effect": "Has a 2% chance to inflict Paralyze for 2s on attack"
+    },
+    {
+     "name": "Theostone: Vidar's Dignity",
+     "pct": 25,
+     "effect": "Has a 2% chance to inflict Paralyze for 3s on attack"
+    },
+    {
+     "name": "Theostone: Perion's Tragedy",
+     "pct": 25,
+     "effect": "Has a 3% chance to inflict Seal for 3s on attack"
+    },
+    {
+     "name": "Theostone: Traufnir's Courage",
+     "pct": 24,
+     "effect": "Has a 1% chance to deal 10000 Fire damage to a single target on attack"
+    },
+    {
+     "name": "Theostone: Sif's Knowledge",
+     "pct": 11,
+     "effect": "Has a 2% chance to deal 5000 Water damage to a single target on attack"
+    }
+   ],
+   "daevanionAvgNodes": {
+    "Nezekan": 63,
+    "Zikel": 64,
+    "Vaizel": 63,
+    "Triniel": 77,
+    "Ariel": 112,
+    "Azphel": 72,
+    "Marchutan": 47
+   },
+   "stigmaAvgLevels": {
+    "Undefeated Mantra": {
+     "pct": 100,
+     "avgLv": 19.8
+    },
+    "Tempest's Call": {
+     "pct": 100,
+     "avgLv": 19.2
+    },
+    "Power of the Storm": {
+     "pct": 100,
+     "avgLv": 18.8
+    },
+    "Guardian Blessing": {
+     "pct": 99,
+     "avgLv": 18.4
+    },
+    "Marchutan's Wrath": {
+     "pct": 92,
+     "avgLv": 9.2
+    },
+    "Focused Defense": {
+     "pct": 86,
+     "avgLv": 11.1
+    },
+    "Barrier Spell": {
+     "pct": 49,
+     "avgLv": 1.3
+    },
+    "Fracturing Blow": {
+     "pct": 45,
+     "avgLv": 4.6
+    },
+    "Impeding Authority": {
+     "pct": 41,
+     "avgLv": 6.8
+    },
+    "Ensnaring Mark": {
+     "pct": 30,
+     "avgLv": 2.1
+    },
+    "Healing Touch": {
+     "pct": 28,
+     "avgLv": 8.9
+    },
+    "Assault Shock": {
+     "pct": 23,
+     "avgLv": 5.2
+    }
+   },
+   "activeSkills": {
+    "Dark Crush": 20.4,
+    "Spinning Strike": 20.4,
+    "Onslaught": 20.2,
+    "Incandescent Blow": 19.0,
+    "Recuperation": 17.2,
+    "Impactful Crush": 15.0,
+    "Rushing Smash": 14.4,
+    "Tremor Crush": 12.5,
+    "Heat Wave Blow": 8.5,
+    "Wave Blow": 8.7,
+    "Gust Rampage": 7.3
+   },
+   "passiveSkills": {
+    "Wind's Promise": 24.3,
+    "Attack Preparation": 24.0,
+    "Impact Hit": 21.7,
+    "Inspiring Spell": 16.8,
+    "Blessing of Life": 16.2,
+    "Earth's Promise": 15.6,
+    "Protection Circle": 13.9,
+    "Survival Willpower": 13.8,
+    "Raging Spell": 11.5,
+    "Crossguard": 7.0
+   },
+   "live": true,
+   "sampleSize": 96,
+   "combatPowerRange": [
+    318771,
+    366883
+   ],
+   "combatPowerMedian": 331059,
+   "avgItemLevel": 3913,
+   "wings": [
+    [
+     "Abyssal Waves Wings",
+     71
+    ],
+    [
+     "Talisra Wings",
+     14
+    ],
+    [
+     "Dark Veil Wings",
+     6
+    ],
+    [
+     "Goodnight Teddy Bear",
+     10
+    ],
+    [
+     "Umbral Shadow Unicorn",
+     7
+    ]
+   ],
+   "source": "aion2tierlist.com/builds/chanter (top 96 Chanters, fetched Dec 26 2026) + live PlayNC gear check",
+   "weaponType": "Staff",
+   "offhandType": "Guard",
+   "archetype": "Support / melee",
+   "liveGearCheck": [
+    {
+     "name": "乂CACTO乂",
+     "server": "Lumiel",
+     "pcId": 36,
+     "mainHand": "Splendent Horned Dragon Lord Staff",
+     "offHand": "Splendent Horned Dragon Lord Guard"
+    },
+    {
+     "name": "SLEDGEHAMMER",
+     "server": "Siel",
+     "pcId": 33,
+     "mainHand": "Splendent Noble Dragon Lord Staff",
+     "offHand": "Splendent Noble Dragon Lord Guard"
+    }
+   ],
+   "topGlobalLiveCp": 366883
+  }
+ }
+}

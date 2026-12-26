@@ -1,0 +1,14 @@
+# Bundled runtime and build outputs (shipped in the release zip instead)
+runtime/
+*.exe
+*.zip
+dist/
+build/
+
+# Local saved characters
+profiles/
+app.log
+
+# Python
+__pycache__/
+*.pyc
