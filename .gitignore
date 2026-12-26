@@ -1,14 +1,17 @@
-# Bundled runtime and build outputs (shipped in the release zip instead)
-runtime/
-*.exe
-*.zip
-dist/
-build/
-
 # Local saved characters
+profiles/*.json
 profiles/
 app.log
 
 # Python
 __pycache__/
 *.pyc
+
+# Archives and build leftovers
+*.zip
+launcher/
+dist/
+build/
+
+# The bundled runtime's standard library is a .zip and must ship with the app
+!aion-2-minmax-studio/runtime/python312.zip

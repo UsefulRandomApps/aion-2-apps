@@ -1,20 +1,28 @@
+[![Download Aion 2 Min-Max Studio for Windows](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_Aion_2_Min--Max_Studio_for_Windows-1--Click%2C_No_Install-2ea44f?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/UsefulRandomApps/aion-2-apps/releases/download/v1.0.0/Aion2_MinMax_Studio.zip)
+
+# [⬇️ Download Aion 2 Min-Max Studio for Windows (1-Click, No Install)](https://github.com/UsefulRandomApps/aion-2-apps/releases/download/v1.0.0/Aion2_MinMax_Studio.zip)
+
+## How to Run
+
+1. **Click Download above.** It saves `Aion2_MinMax_Studio.zip` to your PC.
+2. **Right-click the `.zip` → Extract All.** Pick a folder like your Desktop. Don't run the app from inside the zip.
+3. **Double-click `Aion2_MinMax_Studio.exe`.** No Python or setup needed.
+   - If Windows SmartScreen pops up ("Windows protected your PC"), click **More info → Run anyway**.
+   - Or double-click `Launch_Aion2_MinMax.bat` instead. It starts the same app.
+
+> **Used GitHub's green Code → Download ZIP button?** That works too! Open the `aion-2-minmax-studio` folder inside it, then double-click `Aion2_MinMax_Studio.exe`. The 1-click `.exe` and the bundled runtime are included there.
+
+---
+
 # Aion 2 Apps
 
-Lightweight, 1-click local tools for **Aion 2**. Every Windows tool here ships as a zip with its runtime bundled: unzip it and double-click. No Python install and no setup needed.
+Lightweight, 1-click local tools for **Aion 2**. Every Windows tool here ships with its runtime bundled: unzip it and double-click. No Python install and no setup needed.
 
 ## Aion 2 Min-Max Studio
 
 A small local Windows app that analyzes any Aion 2 Global character and builds a personal min-max roadmap: **what to pursue first, and where and how to get it**.
 
-### [⬇ Download (1-Click Windows)](https://github.com/UsefulRandomApps/aion-2-apps/releases/latest)
-
-## Quick Start
-
-1. Download **`Aion2_MinMax_Studio.zip`** from the [latest release](https://github.com/UsefulRandomApps/aion-2-apps/releases/latest).
-2. Right-click the zip, choose **Extract All...**, and pick a folder. Don't run the app from inside the zip.
-3. Double-click **`Aion2_MinMax_Studio.exe`**, or **`Launch_Aion2_MinMax.bat`** if you prefer the plain-text launcher.
-   - If Windows SmartScreen says "Windows protected your PC" (the launcher isn't code-signed), click **More info**, then **Run anyway**.
-4. Type a character name, pick the region, and click **Analyze**, or click **Import NotMeter Code (NMCHAR5.)** and paste a NotMeter share code.
+After the app opens, type a character name, pick the region, and click **Analyze**, or click **Import NotMeter Code (NMCHAR5.)** and paste a NotMeter share code.
 
 ## Features
 
@@ -26,16 +34,16 @@ A small local Windows app that analyzes any Aion 2 Global character and builds a
 - **Titles comparison**: collected titles vs. the collection target, plus your equipped Attack, Defense, and Etc titles with slot priority for your goal.
 - **100% local and read-only**: the app runs on your PC, saves characters only in its own `profiles` folder, and never touches the game client or anti-cheat.
 
-## Source
+## Files
 
-The app source is in [`aion-2-minmax-studio/`](aion-2-minmax-studio/). See its [README](aion-2-minmax-studio/README.md) for full details.
+The app is in [`aion-2-minmax-studio/`](aion-2-minmax-studio/). See its [README](aion-2-minmax-studio/README.md) for full details.
 
 | Path | Purpose |
 | --- | --- |
+| `aion-2-minmax-studio/Aion2_MinMax_Studio.exe` | 1-click launcher (starts the bundled runtime with no console window) |
+| `aion-2-minmax-studio/runtime/` | Bundled official Python 3.12 runtime, so nothing needs to be installed |
+| `aion-2-minmax-studio/Launch_Aion2_MinMax.bat` | Plain-text alternative launcher (uses the bundled runtime) |
 | `aion-2-minmax-studio/aion2_minmax.py` | The app (Python standard library only) |
 | `aion-2-minmax-studio/ui/` | The app window interface, including the bundled Brotli decoder for NotMeter codes |
 | `aion-2-minmax-studio/data/benchmarks.json` | Bundled per-class benchmarks, item catalog, and acquisition sources |
-| `aion-2-minmax-studio/Launch_Aion2_MinMax.bat` | Plain-text launcher (uses the bundled runtime from the release zip) |
 | `aion-2-minmax-studio/Build_Standalone_EXE.bat` | Optional PyInstaller build script |
-
-The bundled Python runtime and the launcher `.exe` are included in the release zip, not in this repository.
