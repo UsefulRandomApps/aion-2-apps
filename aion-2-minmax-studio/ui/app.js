@@ -188,9 +188,10 @@ function renderCard(d, c){
   const icon = c.icon ? '<img src="'+esc(c.icon)+'" alt="" referrerpolicy="no-referrer">' : '';
   return '<div class="card'+top+'" data-id="'+esc(c.id)+'">'
     + '<div class="rank">#'+c.rank+'</div>'
-    + '<div><div class="hd">'+icon+'<div><h4 class="'+gradeCls(c.targetGrade)+'">'+esc(c.title)+'</h4>'
+    + '<details class="cfold" open><summary class="hd" title="Click to collapse / expand">'+icon+'<div class="hdtxt"><h4 class="'+gradeCls(c.targetGrade)+'">'+esc(c.title)+'</h4>'
     + '<div class="tags"><span class="tag kind">'+esc(KIND[c.kind]||c.kind)+'</span><span class="tag">'+esc(c.slotLabel||'')+'</span>'
-    + '<span class="tag '+(c.impactLabel||'').toLowerCase()+'">'+esc(c.impactLabel)+' impact'+(c.impactCp?' \u00b7 ~'+fmt(c.impactCp)+' CP of gap (est.)':'')+'</span></div></div></div>'
+    + '<span class="tag '+(c.impactLabel||'').toLowerCase()+'">'+esc(c.impactLabel)+' impact'+(c.impactCp?' \u00b7 ~'+fmt(c.impactCp)+' CP of gap (est.)':'')+'</span></div></div><span class="chev" aria-hidden="true"></span></summary>'
+    + '<div class="cbody">'
     + '<div class="cmp"><div class="c"><small>You have now</small>'+esc(c.current||'-')+'</div><div class="arrow">\u279c</div><div class="c"><small>Target</small>'+esc(c.target||'-')+'</div></div>'
     + (!c.rollsList && c.offList && c.offList.length ? '<div class="offlist">Off-goal stones: '+esc(c.offList.join(', '))+'</div>' : '')
     + (c.why?'<div class="why">'+esc(c.why)+'</div>':'')
@@ -199,7 +200,7 @@ function renderCard(d, c){
     + srcHtml(d, c)
     + (c.note?'<div class="note">\u26a0 '+esc(c.note)+'</div>':'')
     + '<div class="cardfoot"><button class="chk" data-done="'+esc(c.id)+'" data-title="'+esc(c.title)+'"><span class="box"></span>'+(c.kind==='stigma'?'Already Maxed / Mark Completed':'Mark Completed')+'</button></div>'
-    + '</div></div>';
+    + '</div></details></div>';
 }
 
 function renderRoadmap(d){
@@ -256,21 +257,49 @@ function renderSkills(d){
 }
 
 
+function daevEffText(n){
+  return (n.effects||[]).map(e=>e.name+' '+(e.percent && typeof e.value==='number' ? '+'+e.value+'%' : '+'+(e.value??''))).join(', ');
+}
+const DAEV_ACTION = {keep:'Keep', add:'Add \u2014 recommended', remove:'Remove \u2014 reallocate', next:'Add next (new points)', start:'Start', none:'Not opened'};
+
 function daevNodeGrid(b){
   if(!b.nodes || !b.nodes.length) return '<div class="muted" style="font-size:12px;margin-top:8px">Node layout is available after a NotMeter import (NMCHAR code or decoded JSON). PlayNC only reports opened node counts.</div>';
   const rows = b.nodes.map(n=>n.row), cols = b.nodes.map(n=>n.col);
   const r0 = Math.min(...rows), c0 = Math.min(...cols), nr = Math.max(...rows)-r0+1, nc = Math.max(...cols)-c0+1;
   const cells = new Array(nr*nc).fill(null);
   b.nodes.forEach(n=>{ cells[(n.row-r0)*nc + (n.col-c0)] = n; });
+  const o = b.optimizer;
   const html = cells.map(n=>{
     if(!n) return '<span class="dn empty"></span>';
-    const eff = (n.effects||[]).map(e=>e.name+' '+(e.percent && typeof e.value==='number' ? e.value+'%' : (e.value??''))).join(', ');
-    const cls = n.start ? 'start' : (n.open ? 'open' : 'closed');
-    return '<span class="dn '+cls+' g-'+esc(n.grade||'')+'" title="'+esc((n.grade||'')+(eff?' · '+eff:'')+(n.open?' · opened':' · not opened'))+'"></span>';
+    const eff = daevEffText(n);
+    let cls;
+    if(n.start) cls = 'start';
+    else if(o && n.action==='remove') cls = 'open rm';
+    else if(o && n.action==='add') cls = 'closed add';
+    else if(o && n.action==='next') cls = 'closed next';
+    else cls = n.open ? 'open' : 'closed';
+    const act = o ? (DAEV_ACTION[n.action] || '') : (n.open ? 'opened' : 'not opened');
+    const cost = (!n.start && n.cost!=null) ? ' \u00b7 '+n.cost+' pt'+(n.cost===1?'':'s') : '';
+    return '<span class="dn '+cls+' g-'+esc(n.grade||'')+'" title="'+esc((n.grade||'')+cost+(eff?' \u00b7 '+eff:'')+' \u00b7 '+act)+'"></span>';
   }).join('');
-  return '<div class="dgrid" style="grid-template-columns:repeat('+nc+',18px)">'+html+'</div>'
-    + '<div class="dlegend"><span><i class="dn open"></i>Opened</span><span><i class="dn closed"></i>Not opened</span><span><i class="dn start"></i>Start</span></div>'
-    + '<div class="muted" style="font-size:11.5px;margin-top:4px">No verified per-node optimal layout is available for this class, so no add/remove marks are shown. Hover a node to see its effect.</div>';
+  let out = '<div class="dgrid" style="grid-template-columns:repeat('+nc+',18px)">'+html+'</div>';
+  if(!o){
+    return out + '<div class="dlegend"><span><i class="dn open"></i>Opened</span><span><i class="dn closed"></i>Not opened</span><span><i class="dn start"></i>Start</span></div>';
+  }
+  const hasNext = (o.next||[]).length>0;
+  out += '<div class="dlegend"><span><i class="dn start"></i>Start</span><span><i class="dn open"></i>Keep</span><span><i class="dn closed add"></i>Add (Green)</span><span><i class="dn open rm"></i>Remove (Red)</span>'+(hasNext?'<span><i class="dn closed next"></i>Add next</span>':'')+'</div>';
+  const zero = !o.removeCount && !o.addCount;
+  out += '<div class="dopt"><div class="doptline"><b>Stat-Optimized Respec</b> <span class="muted">\u00b7 '+esc(o.className||'')+' \u00b7 '+esc(o.goalLabel||'balanced')+'</span></div>'
+    + '<div class="'+(zero?'up':'')+'">'+esc(o.summary)+'</div>'
+    + (zero?'':'<div class="muted" style="font-size:11px">Moves '+o.removePoints+' pts from red tiles to green tiles \u00b7 same '+o.budget+' pts</div>')
+    + '</div>';
+  if(hasNext){
+    const spent = o.next.reduce((a,n)=>a+n.cost,0);
+    out += '<div class="dnext"><span class="muted">Add next ('+spent+' pts, up to '+o.patchCap+' pts this patch):</span> '+o.next.map((n,i)=>'<span class="chip" title="'+esc(daevEffText(n))+'">'+esc(daevEffText(n))+' \u00b7 '+n.cost+'p</span>').join('')+'</div>';
+  } else if(o.budget >= o.patchCap){
+    out += '<div class="dnext muted">At this patch\'s available points for this board ('+o.patchCap+' pts).</div>';
+  }
+  return out;
 }
 
 function renderDaevCompare(d){
@@ -282,7 +311,7 @@ function renderDaevCompare(d){
       return '<details class="dboard'+(b.pursueFirst?' first':'')+'"><summary>'
        + '<div class="dbhead"><b>'+esc(b.name)+'</b>'+(b.pursueFirst?'<span class="pf">Pursue First</span>':'')+'</div><div class="hintx" style="font-size:11px;color:#7f8ca3;margin-top:2px">Click to expand board ▾</div>'
        + '<div class="dbbar"><i style="width:'+b.pct+'%"></i>'+(b.targetPct!=null?'<u style="left:'+Math.min(100,b.targetPct)+'%" title="Top average"></u>':'')+'</div>'
-       + '<div class="dbnums"><span>Current <b>'+b.open+'</b> / '+b.total+'</span><span>Optimal <b>'+(b.topAvg!=null?b.topAvg:'—')+'</b> top avg · '+b.total+' cap</span>'
+       + '<div class="dbnums"><span>Current <b>'+b.open+'</b> / '+b.total+'</span>'+(b.optimizer?'<span class="pts">Using your <b>'+b.optimizer.budget+'</b> pts'+(b.optimizer.fillPoints?' / '+b.optimizer.fillPoints+' to fill':'')+'</span>':'')+'<span>Optimal <b>'+(b.topAvg!=null?b.topAvg:'—')+'</b> top avg · '+b.total+' cap</span>'
        + '<span class="'+(behind?'down':'up')+'">'+(behind ? b.gapToTopAvg+' behind' : '✓ at/above avg')+' · '+b.unopened+' unopened</span></div>'
        + '</summary><div class="dbbody">'+daevNodeGrid(b)+'</div></details>';
     }).join('') + '</div></div>';
@@ -317,6 +346,8 @@ function renderDaev(d){
 
 function render(){
   const d = state.data; if(!d) return;
+  const openBoards = [...document.querySelectorAll('details.dboard[open] summary b')].map(x=>x.textContent);
+  const closedCards = [...document.querySelectorAll('.card details.cfold:not([open])')].map(x=>x.closest('.card').dataset.id);
   $('#welcome').style.display='none';
   const dash = $('#dash'); dash.style.display='block';
   const tabs = [['roadmap','Roadmap', d.roadmap.length],['gear','Gear & Stones', d.snapshot.gear.length],['stats','Stats & Priorities'],['skills','Skills & Stigmas'],['daev','Daevanion & Titles']];
@@ -333,6 +364,8 @@ function render(){
   dash.querySelectorAll('.tab').forEach(el=>el.onclick = ()=>{ state.tab = el.dataset.tab; render(); });
   dash.querySelectorAll('[data-done]').forEach(el=>el.onclick = ()=>setOverride(el.dataset.done, true, el.dataset.title));
   dash.querySelectorAll('[data-undo]').forEach(el=>el.onclick = ()=>setOverride(el.dataset.undo, false));
+  if(openBoards.length) dash.querySelectorAll('details.dboard').forEach(dt=>{ const b=dt.querySelector('summary b'); if(b && openBoards.includes(b.textContent)) dt.open = true; });
+  if(closedCards.length) dash.querySelectorAll('.card').forEach(cd=>{ const dt=cd.querySelector('details.cfold'); if(dt && closedCards.includes(cd.dataset.id)) dt.open = false; });
 }
 
 loadProfiles();

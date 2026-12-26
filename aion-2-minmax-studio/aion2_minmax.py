@@ -7,6 +7,7 @@ Runs a small HTTP server on 127.0.0.1 and opens a standalone app window
 Nothing touches the game client.
 """
 import argparse
+import collections
 import datetime as _dt
 import html
 import json
@@ -1900,6 +1901,435 @@ def compact_boards(boards):
     return out or None
 
 
+# --------------------------------------------------------------- Daevanion path optimizer
+import json, collections, time
+
+GRADE_COST = {"Start": 0, "Common": 1, "Rare": 2, "Legend": 3, "Unique": 4}
+SKILL_BOARDS = {"Nezekan", "Zikel", "Vaizel", "Triniel"}
+BOARD_FILL = {"Nezekan": 134, "Zikel": 134, "Vaizel": 134, "Triniel": 168, "Ariel": 232, "Azphel": 232, "Marchutan": 232}
+PATCH_CAP = {"Nezekan": 134, "Zikel": 134, "Vaizel": 134, "Triniel": 168, "Ariel": 180, "Azphel": 146, "Marchutan": 90}
+
+OFF_STATS = {"Attack Bonus", "Critical Hit", "Accuracy Bonus", "Damage Boost", "Weapon Damage Boost", "Critical Damage Boost",
+             "Multi-Hit Chance", "Combat Speed", "Cooldown Reduction", "Endurance Penetration", "Restoration Penetration",
+             "Attack", "Accuracy", "PvE Attack", "Boss Attack", "PvE Accuracy", "PvE Damage Boost", "Boss Damage Boost",
+             "PvP Attack", "PvP Accuracy", "PvP Critical Hit", "PvP Damage Boost", "Status Effect Chance"}
+DEF_STATS = {"Defense Bonus", "Critical Hit Resist", "Block", "HP", "Damage Tolerance", "Critical Damage Tolerance",
+             "Multi-Hit Resist", "HP increase", "Endurance", "Restoration", "Defense", "Evasion",
+             "PvE Defense", "Boss Defense", "PvE Evasion", "PvE Damage Tolerance", "Boss Damage Tolerance",
+             "PvP Defense", "PvP Evasion", "PvP Critical Hit Resist", "PvP Damage Tolerance", "Status Effect Resist"}
+UTIL_STATS = {"MP"}
+CORE_MULT = 1.8
+BASE = {"Attack Bonus": 1.0, "Critical Hit": 1.0, "Accuracy Bonus": 0.8,
+        "Damage Boost": 4.6, "Weapon Damage Boost": 4.6, "Critical Damage Boost": 4.2, "Multi-Hit Chance": 4.0,
+        "Combat Speed": 3.6, "Cooldown Reduction": 3.8, "Endurance Penetration": 3.2, "Restoration Penetration": 2.6,
+        "Defense Bonus": 1.0, "Critical Hit Resist": 0.9, "Block": 0.9, "HP": 0.7,
+        "Damage Tolerance": 4.6, "Critical Damage Tolerance": 4.0, "Multi-Hit Resist": 3.6, "HP increase": 3.4,
+        "Endurance": 3.0, "Restoration": 3.0, "MP": 0.25,
+        "Boss Damage Boost": 3.4, "Boss Damage Tolerance": 3.0}
+ROLE = {"Templar": (0.9, 1.15), "Gladiator": (1.15, 0.8), "Assassin": (1.2, 0.75), "Ranger": (1.2, 0.75),
+        "Sorcerer": (1.2, 0.75), "Spiritmaster": (1.12, 0.85), "Cleric": (0.85, 1.1), "Chanter": (0.95, 1.05)}
+DEF_WORDS = ("shield", "guard", "defense", "health", "survival", "block", "protection", "warding", "ironclad",
+             "recovery", "heal", "restoration", "armor", "barrier", "aegis", "protect")
+SUP_WORDS = ("heal", "recovery", "regeneration", "recuperation", "light of", "blessing", "cure", "revive")
+
+
+def stat_side_tag(name):
+    tag = None
+    if name.startswith("PvE ") or name.startswith("Boss "):
+        tag = "pve"
+    elif name.startswith("PvP "):
+        tag = "pvp"
+    if name in OFF_STATS:
+        return "off", tag
+    if name in DEF_STATS:
+        return "def", tag
+    if name in UTIL_STATS:
+        return "util", tag
+    return None, tag
+
+
+def factors(goals, cls):
+    goals = [g for g in (goals or []) if g in ("dps", "tank", "pve", "pvp")]
+    ro, rd = ROLE.get(cls, (1.0, 1.0))
+    if not goals:
+        return {"off": ro, "def": rd, "pve": 1.0, "pvp": 1.0}
+    off = dfn = 0.0
+    for g in goals:
+        if g == "dps":
+            off += 1.6; dfn += 0.45
+        elif g == "tank":
+            off += 0.5; dfn += 1.7
+        elif g == "pve":
+            off += 1.15; dfn += 0.85
+        elif g == "pvp":
+            off += 1.0; dfn += 1.05
+    n = len(goals)
+    if "pve" in goals and "pvp" not in goals:
+        pm, vm = 1.45, 0.4
+    elif "pvp" in goals and "pve" not in goals:
+        pm, vm = 0.45, 1.5
+    else:
+        pm, vm = 1.0, 1.0
+    return {"off": off / n * ro, "def": dfn / n * rd, "pve": pm, "pvp": vm}
+
+
+def skill_side(name):
+    low = (name or "").lower()
+    if any(w in low for w in SUP_WORDS):
+        return "sup"
+    if any(w in low for w in DEF_WORDS):
+        return "def"
+    return "off"
+
+
+def node_value(node, board, f, skills, bench_sk, cls):
+    if node.get("start"):
+        return 0.0
+    total = 0.0
+    skill_node = board in SKILL_BOARDS and node.get("grade") in ("Rare", "Legend")
+    for e in node.get("effects") or []:
+        name = e.get("name") or ""
+        side, tag = stat_side_tag(name)
+        if skill_node or side is None:
+            info = skills.get(name) or {}
+            s = skill_side(name)
+            base = 3.6 if node.get("grade") == "Legend" else 2.6
+            avg = bench_sk.get(name)
+            pop = 1.0
+            if avg:
+                pop = 0.75 + min(float(avg), 22.0) / 22.0 * 0.5
+            if info.get("equipped") is False and info.get("category") == "Active":
+                pop *= 0.8
+            if s == "off":
+                w = f["off"]
+            elif s == "def":
+                w = f["def"]
+            else:
+                w = 0.6 * f["def"] + 0.4 * f["off"]
+                if cls in ("Cleric", "Chanter"):
+                    w *= 1.25
+            total += base * w * pop
+            continue
+        core = name
+        for pre in ("PvE ", "PvP ", "Boss "):
+            if core.startswith(pre):
+                core = core[len(pre):]
+        base = BASE.get(name, BASE.get(core, 1.0))
+        if side == "off":
+            w = f["off"]
+        elif side == "def":
+            w = f["def"]
+        else:
+            w = 0.3
+        if tag:
+            w *= f[tag]
+        v = e.get("value")
+        if e.get("percent") and isinstance(v, (int, float)) and v > 0 and node.get("grade") == "Unique":
+            base *= v / 1.5
+        if node.get("grade") == "Unique":
+            base *= CORE_MULT
+        total += base * w
+    return total
+
+
+class Board:
+    def __init__(self, name, nodes):
+        self.name = name
+        self.nodes = [n for n in nodes if n.get("row") is not None and n.get("col") is not None]
+        pos = {(n["row"], n["col"]): i for i, n in enumerate(self.nodes)}
+        self.adj = [[] for _ in self.nodes]
+        for i, n in enumerate(self.nodes):
+            r, c = n["row"], n["col"]
+            for p in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                if p in pos:
+                    self.adj[i].append(pos[p])
+        self.start = next(i for i, n in enumerate(self.nodes) if n.get("start"))
+        self.cost = [GRADE_COST.get(n.get("grade"), 1) for n in self.nodes]
+        self.cost[self.start] = 0
+
+    def connected(self, mask):
+        s = 1 << self.start
+        if not mask & s:
+            return False
+        seen = s
+        frontier = s
+        while frontier:
+            nxt = 0
+            m = frontier
+            while m:
+                b = m & -m
+                i = b.bit_length() - 1
+                m ^= b
+                for j in self.adj[i]:
+                    nxt |= 1 << j
+            nxt &= mask & ~seen
+            seen |= nxt
+            frontier = nxt
+        return seen == mask
+
+    def cost_of(self, mask):
+        c = 0
+        m = mask
+        while m:
+            b = m & -m
+            c += self.cost[b.bit_length() - 1]
+            m ^= b
+        return c
+
+    def value_of(self, mask, vals):
+        v = 0.0
+        m = mask
+        while m:
+            b = m & -m
+            v += vals[b.bit_length() - 1]
+            m ^= b
+        return v
+
+    def frontier(self, mask):
+        out = 0
+        m = mask
+        while m:
+            b = m & -m
+            i = b.bit_length() - 1
+            m ^= b
+            for j in self.adj[i]:
+                out |= 1 << j
+        return out & ~mask
+
+    def current_mask(self):
+        m = 1 << self.start
+        for i, n in enumerate(self.nodes):
+            if n.get("open"):
+                m |= 1 << i
+        return m
+
+
+def beam_search(bd, vals, budget, width=40, seeds=()):
+    start = 1 << bd.start
+    buckets = [dict() for _ in range(budget + 1)]
+    buckets[0][start] = 0.0
+    for m in seeds:
+        c = bd.cost_of(m)
+        if c <= budget and bd.connected(m):
+            buckets[c][m] = bd.value_of(m, vals)
+    best = (0.0, 0, start)
+    for c in range(budget + 1):
+        bk = buckets[c]
+        if not bk:
+            continue
+        if len(bk) > width:
+            bk = dict(sorted(bk.items(), key=lambda kv: (-kv[1], kv[0]))[:width])
+        for m, v in bk.items():
+            if (v, c) > (best[0], best[1]):
+                best = (v, c, m)
+            fr = bd.frontier(m)
+            while fr:
+                b = fr & -fr
+                j = b.bit_length() - 1
+                fr ^= b
+                nc = c + bd.cost[j]
+                if nc > budget:
+                    continue
+                nm = m | b
+                nv = v + vals[j]
+                old = buckets[nc].get(nm)
+                if old is None or nv > old:
+                    buckets[nc][nm] = nv
+    return best
+
+
+def fill(bd, vals, mask, budget):
+    while True:
+        left = budget - bd.cost_of(mask)
+        if left <= 0:
+            return mask
+        fr = bd.frontier(mask)
+        best = None
+        f = fr
+        while f:
+            b = f & -f
+            j = b.bit_length() - 1
+            f ^= b
+            if bd.cost[j] <= left:
+                cand = (vals[j] / bd.cost[j], vals[j], -j, b)
+                if best is None or cand > best:
+                    best = cand
+            m2 = mask | b
+            for k in bd.adj[j]:
+                if m2 >> k & 1:
+                    continue
+                cc = bd.cost[j] + bd.cost[k]
+                if cc <= left:
+                    cand = ((vals[j] + vals[k]) / cc, vals[j] + vals[k], -j, b)
+                    if best is None or cand > best:
+                        best = cand
+        if best is None:
+            return mask
+        mask |= best[3]
+
+
+def local_search(bd, vals, mask, budget, rounds=5):
+    mask = fill(bd, vals, mask, budget)
+    n = len(bd.nodes)
+    for _ in range(rounds):
+        improved = False
+        cur_v = bd.value_of(mask, vals)
+        members = [i for i in range(n) if mask >> i & 1 and i != bd.start]
+        members.sort(key=lambda i: (vals[i] / max(1, bd.cost[i]), i))
+        for i in members[:30]:
+            if not (mask >> i & 1):
+                continue
+            if not bd.connected(mask & ~(1 << i)):
+                continue
+            trial = fill(bd, vals, mask & ~(1 << i), budget)
+            tv = bd.value_of(trial, vals)
+            if tv > cur_v + 1e-9 and bd.cost_of(trial) <= budget and bd.connected(trial):
+                mask, cur_v, improved = trial, tv, True
+        if not improved:
+            break
+    return mask
+
+
+def optimize_board(bd, vals, budget, current_mask):
+    seeds = []
+    if bd.connected(current_mask) and bd.cost_of(current_mask) <= budget:
+        seeds.append(current_mask)
+    v, c, m = beam_search(bd, vals, budget, seeds=seeds)
+    m = local_search(bd, vals, m, budget)
+    if seeds and bd.value_of(m, vals) < bd.value_of(current_mask, vals) - 1e-9:
+        m = current_mask
+    return m
+
+
+def _bits(mask):
+    out = []
+    while mask:
+        b = mask & -mask
+        out.append(b.bit_length() - 1)
+        mask ^= b
+    return out
+
+
+def _fmt_num(v):
+    if abs(v - round(v)) < 1e-9:
+        return str(int(round(v)))
+    return ("%.1f" % v).rstrip("0").rstrip(".")
+
+
+def extend_next(bd, vals, mask, cap, count=5):
+    """Grow the optimal set toward the patch cap, recording the order nodes are added."""
+    added = []
+    while len(added) < count:
+        left = cap - bd.cost_of(mask)
+        if left <= 0:
+            break
+        fr = bd.frontier(mask)
+        best = None
+        f = fr
+        while f:
+            b = f & -f
+            j = b.bit_length() - 1
+            f ^= b
+            if bd.cost[j] <= left:
+                cand = (vals[j] / bd.cost[j], vals[j], -j, [j])
+                if best is None or cand > best:
+                    best = cand
+            for k in bd.adj[j]:
+                if mask >> k & 1 or k == j:
+                    continue
+                cc = bd.cost[j] + bd.cost[k]
+                if cc <= left:
+                    cand = ((vals[j] + vals[k]) / cc, vals[j] + vals[k], -j, [j, k])
+                    if best is None or cand > best:
+                        best = cand
+        if best is None:
+            break
+        for j in best[3]:
+            if not (mask >> j & 1):
+                mask |= 1 << j
+                added.append(j)
+    return added[:count], mask
+
+
+def optimize_layout(board_name, nodes, goals, cls, skills, bench_sk):
+    """Stat-optimized connected Daevanion layout for the points already spent on this board."""
+    if not nodes or not any(n.get("start") for n in nodes):
+        return None
+    bd = Board(board_name, nodes)
+    f = factors(goals, cls)
+    vals = [node_value(n, board_name, f, skills, bench_sk, cls) for n in bd.nodes]
+    cur = bd.current_mask()
+    budget = bd.cost_of(cur)
+    opt = optimize_board(bd, vals, budget, cur)
+    opt_cost = bd.cost_of(opt)
+    fill_pts = BOARD_FILL.get(board_name)
+    patch_cap = PATCH_CAP.get(board_name, fill_pts)
+    if fill_pts:
+        patch_cap = min(patch_cap, fill_pts)
+    patch_cap = max(patch_cap or 0, budget)
+    actions = {}
+    remove, add, keep = [], [], []
+    for i, n in enumerate(bd.nodes):
+        c, o = cur >> i & 1, opt >> i & 1
+        if n.get("start"):
+            a = "start"
+        elif c and o:
+            a = "keep"; keep.append(i)
+        elif c and not o:
+            a = "remove"; remove.append(i)
+        elif o and not c:
+            a = "add"; add.append(i)
+        else:
+            a = "none"
+        actions[i] = a
+    nxt_idx, grown = extend_next(bd, vals, opt, patch_cap, 5) if opt_cost < patch_cap else ([], opt)
+    next_nodes = []
+    for i in nxt_idx:
+        n = bd.nodes[i]
+        next_nodes.append({"row": n["row"], "col": n["col"], "cost": bd.cost[i],
+                           "effects": n.get("effects") or [], "alreadyOpen": bool(cur >> i & 1)})
+        if actions[i] == "none":
+            actions[i] = "next"
+    # stat delta
+    def totals(mask):
+        out = collections.OrderedDict()
+        pct = {}
+        for i in _bits(mask):
+            for e in bd.nodes[i].get("effects") or []:
+                nm = e.get("name") or ""
+                out[nm] = out.get(nm, 0) + (e.get("value") or 0)
+                pct[nm] = pct.get(nm, False) or bool(e.get("percent"))
+        return out, pct
+    to, pct = totals(opt)
+    tc, pct2 = totals(cur)
+    pct.update(pct2)
+    deltas = []
+    for nm in list(to) + [x for x in tc if x not in to]:
+        dv = to.get(nm, 0) - tc.get(nm, 0)
+        if abs(dv) > 1e-9:
+            deltas.append({"name": nm, "delta": round(dv, 2), "percent": bool(pct.get(nm))})
+    deltas.sort(key=lambda x: (-x["delta"], x["name"]))
+    swaps = len(remove)
+    if swaps == 0 and not add:
+        summary = "Already optimal for your current points & goals"
+    else:
+        parts = [("+" if x["delta"] > 0 else "\u2212") + _fmt_num(abs(x["delta"])) + ("%" if x["percent"] else "") + " " + x["name"] for x in deltas]
+        summary = "Swap %d tile%s" % (swaps, "" if swaps == 1 else "s") + (" for " + ", ".join(parts) if parts else "")
+    node_out = []
+    for i, n in enumerate(bd.nodes):
+        node_out.append({"action": actions[i], "cost": bd.cost[i]})
+    return {
+        "budget": budget, "optimalCost": opt_cost, "fillPoints": fill_pts, "patchCap": patch_cap,
+        "connected": bd.connected(opt),
+        "currentScore": round(bd.value_of(cur, vals), 2), "optimalScore": round(bd.value_of(opt, vals), 2),
+        "removeCount": len(remove), "addCount": len(add), "keepCount": len(keep),
+        "removePoints": sum(bd.cost[i] for i in remove), "addPoints": sum(bd.cost[i] for i in add),
+        "deltas": deltas, "summary": summary, "next": next_nodes,
+        "nodeActions": node_out,
+        "currentConnected": bd.connected(cur),
+    }
+
+
 def goal_multiplier_daev(name, goals):
     return goal_multiplier(DAEV_W.get(name, (1, 1, 1, 1)), goals)
 
@@ -1908,6 +2338,10 @@ def daevanion_compare(snap, bench, goals):
     davg = (bench or {}).get("daevanionAvgNodes") or {}
     boards = snap.get("boards") or {}
     rows = []
+    cls_name = (bench or {}).get("className") or snap.get("className") or ""
+    skill_map = {s.get("name"): s for s in snap.get("skills") or [] if s.get("name")}
+    bench_sk = dict((bench or {}).get("activeSkills") or {})
+    bench_sk.update((bench or {}).get("passiveSkills") or {})
     for b in snap.get("daevanion") or []:
         avg = davg.get(b["name"])
         opened = b.get("open") or 0
@@ -1923,13 +2357,24 @@ def daevanion_compare(snap, bench, goals):
             "nodes": nodes,
             "hasLayout": bool(nodes),
         })
+        if nodes:
+            try:
+                opt = optimize_layout(b["name"], nodes, goals, cls_name, skill_map, bench_sk)
+            except Exception:
+                opt = None
+            if opt:
+                acts = opt.pop("nodeActions")
+                rows[-1]["nodes"] = [dict(n, action=a["action"], cost=a["cost"]) for n, a in zip(nodes, acts)]
+                opt["className"] = cls_name or "your class"
+                opt["goalLabel"] = " + ".join(GOAL_LABEL[g] for g in goals if g in GOAL_LABEL) or "balanced"
+                rows[-1]["optimizer"] = opt
     ranked = sorted([r for r in rows if r["gapToTopAvg"] > 0], key=lambda r: (-r["score"], r["name"]))
     first = ranked[0]["name"] if ranked else None
     for r in rows:
         r["pursueFirst"] = r["name"] == first
     cls = (bench or {}).get("className") or snap.get("className") or "class"
     return {"boards": rows, "pursueFirst": first, "className": cls, "hasLayout": any(r["hasLayout"] for r in rows),
-            "perNodeOptimal": False}
+            "perNodeOptimal": any(r.get("optimizer") for r in rows)}
 
 
 TITLE_SLOTS = ["Attack", "Defense", "Etc"]
@@ -2018,23 +2463,51 @@ def export_html(result):
                 cells = [None] * (nr * nc)
                 for n in b["nodes"]:
                     cells[(n["row"] - r0) * nc + (n["col"] - c0)] = n
+                o = b.get("optimizer")
                 def _sty(n):
                     if n is None:
-                        return "transparent", "transparent"
+                        return "transparent", "transparent", ""
+                    a = n.get("action") if o else None
                     if n.get("start"):
-                        return "#c9a24e", "rgba(200,160,70,.35)"
+                        return "#c9a24e", "rgba(200,160,70,.35)", "Start"
+                    if a == "remove":
+                        return "#e05252", "rgba(60,150,175,.35)", "Remove - reallocate"
+                    if a == "add":
+                        return "#4cc46a", "#101624", "Add - recommended"
+                    if a == "next":
+                        return "#b08cff", "#101624", "Add next (new points)"
                     if n.get("open"):
-                        return "#3f8fa6", "rgba(60,150,175,.35)"
-                    return "#2c3550", "#101624"
+                        return "#3f8fa6", "rgba(60,150,175,.35)", "Keep" if o else "Opened"
+                    return "#2c3550", "#101624", "Not opened"
+                def _cell(n):
+                    bd, bg, act = _sty(n)
+                    tip = ""
+                    if n is not None:
+                        eff = ", ".join("%s +%s%s" % (x.get("name"), x.get("value"), "%" if x.get("percent") else "") for x in n.get("effects") or [])
+                        tip = " title='%s'" % e("%s%s - %s" % (n.get("grade") or "", (" - " + eff) if eff else "", act), quote=True)
+                    shadow = ";box-shadow:0 0 0 1px %s" % bd if (n is not None and n.get("action") in ("add", "remove") and o) else ""
+                    return "<span%s style='width:16px;height:16px;border-radius:3px;border:2px solid %s;background:%s;display:inline-block%s'></span>" % (tip, bd, bg, shadow)
                 grid = "<div style='display:grid;grid-template-columns:repeat(%d,16px);gap:3px;justify-content:center;margin-top:6px'>" % nc + "".join(
-                    "<span style='width:16px;height:16px;border-radius:3px;border:1.5px solid %s;background:%s;display:inline-block'></span>" % _sty(n)
-                    for n in cells) + "</div><div class='sub'>Opened nodes shown from the NotMeter layout. No verified per-node optimal layout, so no add/remove marks.</div>"
+                    _cell(n) for n in cells) + "</div>"
+                if o:
+                    nxt = ""
+                    if o.get("next"):
+                        nxt = "<div class='sub'>Add next (up to %s pts this patch): %s</div>" % (o["patchCap"], e(", ".join(
+                            ", ".join("%s +%s%s" % (x.get("name"), x.get("value"), "%" if x.get("percent") else "") for x in nn.get("effects") or []) + " (%s pt)" % nn["cost"]
+                            for nn in o["next"])))
+                    grid += ("<div class='sub'>Start gold &middot; Keep cyan &middot; <span style='color:#4cc46a'>Add (Green)</span> &middot; <span style='color:#e05252'>Remove (Red)</span></div>"
+                             "<div><b>Stat-Optimized Respec</b> <span class='sub'>&middot; %s &middot; %s</span><br>%s</div>%s" % (
+                                 e(o.get("className") or ""), e(o.get("goalLabel") or "balanced"), e(o.get("summary") or ""), nxt))
+                else:
+                    grid += "<div class='sub'>Opened nodes shown from the NotMeter layout.</div>"
         else:
             grid = "<div class='sub'>Node layout appears after a NotMeter import.</div>"
-        dbits.append("<details style='border:1px solid %s;border-radius:8px;padding:6px 8px;margin:4px 0'><summary><b>%s</b>%s &middot; Current %s/%s &middot; Optimal top avg %s &middot; %s <span class='sub'>Click to expand board</span></summary>%s</details>" % (
+        _o = b.get("optimizer")
+        pts = (" &middot; Using your %s pts%s" % (_o["budget"], (" / %s to fill" % _o["fillPoints"]) if _o.get("fillPoints") else "")) if _o else ""
+        dbits.append("<details style='border:1px solid %s;border-radius:8px;padding:6px 8px;margin:4px 0'><summary><b>%s</b>%s &middot; Current %s/%s%s &middot; Optimal top avg %s &middot; %s <span class='sub'>Click to expand board</span></summary>%s</details>" % (
             "#8a6d2f" if b.get("pursueFirst") else "#2a3450", e(b["name"]),
             " <span class='pill'>Pursue First</span>" if b.get("pursueFirst") else "",
-            b["open"], b["total"], b["topAvg"] if b.get("topAvg") is not None else "-",
+            b["open"], b["total"], pts, b["topAvg"] if b.get("topAvg") is not None else "-",
             ("%s behind" % b["gapToTopAvg"]) if b.get("gapToTopAvg") else "at/above avg", grid))
     tc = result.get("titleCompare") or {}
     if tc.get("categoriesKnown"):
@@ -2047,8 +2520,8 @@ def export_html(result):
     daev_boards_html = "".join(dbits)
     rows = []
     for c in result["roadmap"]:
-        rows.append("""<div class="card"><div class="rank">#%d</div><div class="body">
-<div class="t">%s</div><div class="meta"><span class="pill">%s impact</span> <span class="pill">%s</span>%s</div>
+        rows.append("""<div class="card"><div class="rank">#%d</div><details class="cfold" open><summary><div class="t">%s</div><div class="meta"><span class="pill">%s impact</span> <span class="pill">%s</span>%s</div></summary>
+<div class="body">
 <div class="cv"><b>Now:</b> %s<br><b>Target:</b> %s</div>
 <div class="src"><b>Where:</b> %s<br><b>How:</b> %s</div>%s</div></div>""" % (
             c["rank"], e(c.get("title") or ""), e(c.get("impactLabel") or ""), e(c.get("slotLabel") or ""),
@@ -2056,6 +2529,7 @@ def export_html(result):
             e(str(c.get("current") or "")), e(str(c.get("target") or "")),
             e(c.get("where") or ""), e(c.get("how") or ""),
             ("<div class='note'>%s</div>" % e(c["note"])) if c.get("note") else ""))
+    rows = [x.replace("</div></div>", "</div></details></div>") if x.endswith("</div></div>") else x for x in rows]
     gear_rows = "".join("<tr><td>%s</td><td class='g-%s'>%s</td><td>+%s%s</td><td>%s</td><td>%s</td></tr>" % (
         e(g["slotLabel"]), e(g.get("grade") or ""), e(g["name"]), g.get("enchant") or 0,
         (" (Amp %d)" % g["exceed"]) if g.get("exceed") else "", e(g.get("grade") or ""),
@@ -2073,7 +2547,7 @@ h1{font-weight:600;letter-spacing:.04em;margin:0;color:#f3d38a}h2{color:#8fd8ff;
 .sub{color:#8b97ab}.hero{display:flex;gap:18px;align-items:center;background:linear-gradient(135deg,#0e1422,#0a0e18);border:1px solid #23304a;border-radius:14px;padding:18px}
 .hero img{width:84px;height:84px;border-radius:10px;border:1px solid #2c3a55}
 .kpis{display:flex;gap:22px;margin-left:auto}.kpi b{display:block;font-size:24px;color:#f3d38a}.kpi span{color:#8b97ab;font-size:12px;text-transform:uppercase;letter-spacing:.08em}
-.card{display:flex;gap:14px;background:#0c111c;border:1px solid #1d2636;border-radius:12px;padding:14px;margin:10px 0}
+.card{display:flex;gap:14px;background:#0c111c;border:1px solid #1d2636;border-radius:12px;padding:14px;margin:10px 0}.card details.cfold{flex:1;min-width:0}.card details.cfold>summary{cursor:pointer;list-style:none;display:block;position:relative;padding-right:22px}.card details.cfold>summary::-webkit-details-marker{display:none}.card details.cfold>summary::after{content:"\25BE";position:absolute;right:2px;top:0;color:#8b98ad}.card details.cfold:not([open])>summary::after{content:"\25B8"}
 .rank{font-size:22px;font-weight:700;color:#f3d38a;min-width:52px}.t{font-size:16px;font-weight:600;color:#fff}
 .pill{display:inline-block;border:1px solid #2c3a55;border-radius:999px;padding:1px 9px;font-size:12px;color:#8fd8ff;margin-right:4px}
 .cv{margin-top:6px}.src{margin-top:6px;color:#b9c4d6}.note{margin-top:6px;color:#e0b15a;font-size:12px}

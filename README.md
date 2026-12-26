@@ -1,6 +1,6 @@
-[![Download Aion 2 Min-Max Studio for Windows](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_Aion_2_Min--Max_Studio_for_Windows-1--Click%2C_No_Install-2ea44f?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/UsefulRandomApps/aion-2-apps/releases/download/v1.0.0/Aion2_MinMax_Studio.zip)
+[![Download Aion 2 Min-Max Studio for Windows](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_Aion_2_Min--Max_Studio_for_Windows-1--Click%2C_No_Install-2ea44f?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/UsefulRandomApps/aion-2-apps/releases/latest/download/Aion2_MinMax_Studio.zip)
 
-# [⬇️ Download Aion 2 Min-Max Studio for Windows (1-Click, No Install)](https://github.com/UsefulRandomApps/aion-2-apps/releases/download/v1.0.0/Aion2_MinMax_Studio.zip)
+# [⬇️ Download Aion 2 Min-Max Studio for Windows (1-Click, No Install)](https://github.com/UsefulRandomApps/aion-2-apps/releases/latest/download/Aion2_MinMax_Studio.zip)
 
 ## How to Run
 
@@ -31,6 +31,7 @@ After the app opens, type a character name, pick the region, and click **Analyze
 - **Build Goal checkboxes**: Max DPS, Tankiness / Survivability, PvE Hard Mode, and PvP. Any combination re-ranks the roadmap and stat priorities.
 - **Current vs. Optimal gear and stat-roll comparisons**: see what you have now next to the target, with the **Where** and **How** to get each upgrade.
 - **Expandable Daevanion boards**: all 7 boards start as Current vs. Optimal cards, and you can click one to expand its node grid after a NotMeter import.
+- **Stat-Optimized Daevanion Path (v1.1.0)**: each expanded board computes the best connected layout for your class and checked Build Goals using exactly the Daevanion points you already spent on that board (Common 1 pt, Rare 2 pts, Legend 3 pts, Unique core 4 pts, Start free). Red borders = remove, green borders = add, plus an **Add next** list for new points capped at what the current patch makes available. Roadmap guide cards can be collapsed by clicking their header.
 - **Titles comparison**: collected titles vs. the collection target, plus your equipped Attack, Defense, and Etc titles with slot priority for your goal.
 - **100% local and read-only**: the app runs on your PC, saves characters only in its own `profiles` folder, and never touches the game client or anti-cheat.
 
