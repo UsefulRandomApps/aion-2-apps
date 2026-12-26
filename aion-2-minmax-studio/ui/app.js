@@ -248,22 +248,25 @@ function renderSkills(d){
   const avg = Object.assign({}, b.activeSkills||{}, b.passiveSkills||{});
   const st = b.stigmaAvgLevels || {};
   const sk = d.snapshot.skills;
-  const row = (s, a)=>'<tr><td>'+esc(s.name)+(s.category!=='Passive' && !s.equipped?' <span class="muted">(not equipped)</span>':'')+'</td><td class="num">Lv.'+esc(s.level)+'</td><td class="num">'+(a!=null?'Lv.'+a:'\u2014')+'</td></tr>';
-  const stig = sk.filter(s=>s.category==='Dp').map(s=>row(s, st[s.name]?st[s.name].avgLv:null)).join('');
+  const sel = d.activeSelection || {};
+  const isActive = s => (s.active!=null ? !!s.active : (s.category==='Passive' ? (s.level||0)>0 : !!s.equipped));
+  const row = (s, a)=>'<tr class="'+(isActive(s)?'':'inactive')+'"><td class="actcell"><input type="checkbox" class="actchk" data-cat="'+esc(s.category)+'" data-skill="'+esc(s.name)+'" aria-label="Active" title="Active in your PvE / PvP preset"'+(isActive(s)?' checked':'')+'></td><td>'+esc(s.name)+'</td><td class="num">Lv.'+esc(s.level)+'</td><td class="num">'+(a!=null?'Lv.'+a:'—')+'</td></tr>';
+  const head = label=>'<tr><th class="actcell">Active</th><th>'+label+'</th><th class="num">You (API)</th><th class="num">Top avg</th></tr>';
+  const h3 = (cat, label, list, style)=>'<h3'+(style?' style="'+style+'"':'')+' class="skhead"><span>'+label+' <small class="muted">'+list.filter(isActive).length+'/'+list.length+' active</small></span>'+((sel[cat]||{}).customized?'<button class="resetlink" data-reset-cat="'+cat+'" title="Back to Preset 1 as exported">Reset</button>':'')+'</h3>';
+  const stigL = sk.filter(s=>s.category==='Dp'), actL = sk.filter(s=>s.category==='Active'), pasL = sk.filter(s=>s.category==='Passive');
   const sm = d.stigmaMax || {checked:false, active:false};
   let stigBox;
   if(sm.needsReconfirm){
     stigBox = '<label class="stigmax warn"><input type="checkbox" id="allStigmasMaxed"><span><b>All Stigmas Maxed (Lv. 20)</b><span class="sub">A new Aion 2 stigma patch ('+esc(sm.currentPatch)+') arrived since you last confirmed (patch '+esc(sm.patch||'?')+'). Tick again to re-confirm.</span></span></label>';
   } else {
-    stigBox = '<label class="stigmax"><input type="checkbox" id="allStigmasMaxed"'+(sm.active?' checked':'')+'><span><b>All Stigmas Maxed (Lv. 20)</b><span class="sub">'+(sm.active?'On \u2014 every stigma counts as Lv. 20 and stigma leveling steps are cleared. Stays on across refreshes, NotMeter imports and app updates until the next stigma patch.':'One click marks every stigma as Lv. 20 and clears stigma leveling steps. Saved to this character.')+'</span></span></label>';
+    stigBox = '<label class="stigmax"><input type="checkbox" id="allStigmasMaxed"'+(sm.active?' checked':'')+'><span><b>All Stigmas Maxed (Lv. 20)</b><span class="sub">'+(sm.active?'On — every stigma counts as Lv. 20 and stigma leveling steps are cleared. Stays on across refreshes, NotMeter imports and app updates until the next stigma patch.':'One click marks every stigma as Lv. 20 and clears stigma leveling steps. Saved to this character.')+'</span></span></label>';
   }
   return stigBox
-  + '<div class="note" style="margin-bottom:12px">\u26a0 PlayNC\'s public API sometimes under-reports Stigma levels (for example showing Lv. 1\u201311 when the stigma is Lv. 20 in-game). If yours are already maxed, tick <b>All Stigmas Maxed (Lv. 20)</b> above \u2014 it stays checked across live refreshes.</div>'
-  + '<div class="grid2"><div class="panel"><h3>Stigmas</h3><table><tr><th>Stigma</th><th class="num">You (API)</th><th class="num">Top avg</th></tr>'+stig+'</table></div>'
-  + '<div class="panel"><h3>Active skills</h3><table><tr><th>Skill</th><th class="num">You</th><th class="num">Top avg</th></tr>'+sk.filter(s=>s.category==='Active').map(s=>row(s, avg[s.name])).join('')+'</table>'
-  + '<h3 style="margin-top:14px">Passive skills</h3><table><tr><th>Skill</th><th class="num">You</th><th class="num">Top avg</th></tr>'+sk.filter(s=>s.category==='Passive').map(s=>row(s, avg[s.name])).join('')+'</table></div></div>';
+  + '<div class="note" id="presetNote" style="margin-bottom:12px">⚠ PlayNC &amp; NotMeter only export Skill/Stigma Preset 1. If you use Preset 2 or 3 for PvE/PvP, check which skills, passives, and stigmas are active below (or use All Stigmas Maxed).</div>'
+  + '<div class="grid2"><div class="panel">'+h3('Dp','Stigmas',stigL)+'<table>'+head('Stigma')+stigL.map(s=>row(s, st[s.name]?st[s.name].avgLv:null)).join('')+'</table></div>'
+  + '<div class="panel">'+h3('Active','Active skills',actL)+'<table>'+head('Skill')+actL.map(s=>row(s, avg[s.name])).join('')+'</table>'
+  + h3('Passive','Passive skills',pasL,'margin-top:14px')+'<table>'+head('Skill')+pasL.map(s=>row(s, avg[s.name])).join('')+'</table></div></div>';
 }
-
 
 function daevEffText(n){
   return (n.effects||[]).map(e=>e.name+' '+(e.percent && typeof e.value==='number' ? '+'+e.value+'%' : '+'+(e.value??''))).join(', ');
@@ -374,6 +377,8 @@ function render(){
   dash.querySelectorAll('[data-undo]').forEach(el=>el.onclick = ()=>setOverride(el.dataset.undo, false));
   const smBox = $('#allStigmasMaxed');
   if(smBox) smBox.onchange = ()=>setStigmasMaxed(smBox.checked);
+  dash.querySelectorAll('.actchk').forEach(el=>el.onchange = ()=>setActiveSkill(el.dataset.cat, el.dataset.skill, el.checked));
+  dash.querySelectorAll('[data-reset-cat]').forEach(el=>el.onclick = ()=>setActiveSkill(el.dataset.resetCat, null, false, true));
   if(openBoards.length) dash.querySelectorAll('details.dboard').forEach(dt=>{ const b=dt.querySelector('summary b'); if(b && openBoards.includes(b.textContent)) dt.open = true; });
   if(closedCards.length) dash.querySelectorAll('.card').forEach(cd=>{ const dt=cd.querySelector('details.cfold'); if(dt && closedCards.includes(cd.dataset.id)) dt.open = false; });
 }
@@ -386,6 +391,17 @@ async function setStigmasMaxed(on){
     state.data = d; state.goals = d.goals || [];
     render();
     toast(on ? 'All stigmas marked maxed (Lv. 20) — saved to this character.' : 'All Stigmas Maxed turned off — stigma levels are back to the reported values.');
+  }catch(e){ toast(e.message, true); render(); }
+}
+
+async function setActiveSkill(cat, skill, on, reset){
+  const s = state.data.snapshot;
+  const y = window.scrollY;
+  try{
+    const d = await api('/api/active-skills', {method:'POST', headers:JSONH, body:JSON.stringify({region:s.region, serverId:s.serverId, name:s.name, category:cat, skill:skill, active:on, reset:!!reset, goals:state.goals})});
+    d.progress = state.data.progress; d.firstSync = state.data.firstSync;
+    state.data = d; state.goals = d.goals || [];
+    render(); window.scrollTo(0, y);
   }catch(e){ toast(e.message, true); render(); }
 }
 

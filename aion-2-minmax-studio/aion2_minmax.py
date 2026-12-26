@@ -69,7 +69,7 @@ def _guard_stdio():
 _guard_stdio()
 
 APP_NAME = "Aion 2 Min-Max Studio"
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 APP_VERSION = VERSION
 GITHUB_REPO = "UsefulRandomApps/aion-2-apps"
 # Bump this when an Aion 2 patch changes stigmas; users who ticked "All Stigmas Maxed"
@@ -768,6 +768,84 @@ def set_stigmas_maxed(body):
 
 
 # --------------------------------------------------------------------------
+# Active skills / passives / stigmas (Preset 2 / 3 selection)
+# --------------------------------------------------------------------------
+# PlayNC and NotMeter only export Preset 1. Users who play Preset 2 (PvE) or 3 (PvP)
+# tick which entries are active in their real preset; the choice is stored per
+# character in overrides and survives refreshes, NotMeter imports and app updates.
+ACTIVE_KEYS = {"Active": "activeSkills", "Passive": "activePassives", "Dp": "activeStigmas"}
+
+
+def default_active_names(snap, category):
+    """API default: entries flagged Equipped in Preset 1. Passives are never flagged
+    equipped by the API, so every learned passive counts as active until customized."""
+    items = [x for x in (snap or {}).get("skills") or [] if x.get("category") == category and x.get("name")]
+    eq = [x["name"] for x in items if x.get("equipped")]
+    if category == "Passive" and not eq:
+        return [x["name"] for x in items if (x.get("level") or 0) > 0]
+    return eq
+
+
+def active_selection(snap, prof):
+    ovs = (prof or {}).get("overrides") or {}
+    out = {}
+    for cat, key in ACTIVE_KEYS.items():
+        stored = ovs.get(key)
+        customized = isinstance(stored, list)
+        names = [n for n in stored if isinstance(n, str)] if customized else default_active_names(snap, cat)
+        out[cat] = {"names": names, "customized": customized}
+    return out
+
+
+def apply_active_selection(snap, prof):
+    """Return a snapshot view with an 'active' flag on every skill / passive / stigma."""
+    sel = active_selection(snap, prof)
+    view = json.loads(json.dumps(snap))
+    sets = {c: set(v["names"]) for c, v in sel.items()}
+    for x in view.get("skills") or []:
+        c = x.get("category")
+        if c in sets:
+            x["active"] = x.get("name") in sets[c]
+    view["_activeSel"] = sel
+    return view, sel
+
+
+def set_active_skill(body):
+    region = (body.get("region") or "nae").lower()
+    server_id = body.get("serverId")
+    name = body.get("name")
+    cat = body.get("category")
+    if not (server_id and name):
+        raise ApiError("Missing character.", 400)
+    if cat not in ACTIVE_KEYS:
+        raise ApiError("Unknown skill category.", 400)
+    key = ACTIVE_KEYS[cat]
+    with PROFILE_LOCK:
+        path, prof = find_profile(region, server_id, name)
+        if not prof or not prof.get("history"):
+            raise ApiError("Analyze this character first.", 404)
+        snap = prof["history"][-1]
+        ovs = prof.get("overrides") or {}
+        if body.get("reset"):
+            ovs.pop(key, None)
+        else:
+            skill = body.get("skill")
+            if not skill:
+                raise ApiError("Missing skill name.", 400)
+            stored = ovs.get(key)
+            cur = [n for n in stored if isinstance(n, str)] if isinstance(stored, list) else default_active_names(snap, cat)
+            if body.get("active", True):
+                if skill not in cur:
+                    cur.append(skill)
+            else:
+                cur = [n for n in cur if n != skill]
+            ovs[key] = cur
+        prof["overrides"] = ovs
+        save_profile(path, prof)
+    return recompute_saved({"region": region, "serverId": server_id, "name": name, "goals": body.get("goals")})
+
+
+# --------------------------------------------------------------------------
 # Diff
 # --------------------------------------------------------------------------
 def diff_snapshots(prev, cur, prev_done, cur_done, titles):
@@ -886,9 +964,8 @@ DAEV_W = {
     "Vaizel": (1.0, 0.8, 1.0, 0.9),
     "Triniel": (1.0, 0.9, 1.0, 1.0),
 }
-STIGMA_NOTE = ("PlayNC's public API sometimes under-reports Stigma levels (it can show an older or "
-               "alternate preset). If this stigma is already higher or maxed (Lv. 20) in-game, click "
-               "\"Already Maxed\" and it will stay checked off across live refreshes.")
+STIGMA_NOTE = ("PlayNC & NotMeter only export Skill/Stigma Preset 1. If you use Preset 2 or 3 for PvE/PvP, "
+               "check which skills, passives, and stigmas are active below (or use All Stigmas Maxed).")
 
 
 def catalog_lookup(name):
@@ -1141,6 +1218,8 @@ def build_candidates(snap, bench):
     stig = (bench or {}).get("stigmaAvgLevels") or {}
     dp = {s["name"]: s for s in snap["skills"] if s["category"] == "Dp"}
     stigmas_maxed = bool(snap.get("_stigmasMaxed"))
+    active_sel = snap.get("_activeSel") or {}
+    stig_sel = active_sel.get("Dp") or {}
     for name, sb in stig.items():
         s = dp.get(name)
         cur = s["level"] if s else 0
@@ -1150,12 +1229,14 @@ def build_candidates(snap, bench):
             continue
         if stigmas_maxed:
             continue  # "All Stigmas Maxed (Lv. 20)" is ticked for this stigma patch
+        if stig_sel.get("customized") and name not in (stig_sel.get("names") or []):
+            continue  # user marked this stigma inactive in their real preset
         if sb.get("pct") is not None and sb.get("pct") < 50:
             continue  # niche stigma for this class's top players
         cands.append({
             "id": "stigma:" + name, "kind": "stigma", "slotLabel": "Stigma",
             "title": "Stigma: %s Lv.%d \u2192 Lv.%d" % (name, cur, target),
-            "current": "Lv.%d (PlayNC API)%s" % (cur, "" if (s and s["equipped"]) else ", not equipped"),
+            "current": "Lv.%d (PlayNC API)%s" % (cur, "" if (s and s.get("active", s.get("equipped"))) else ", not active"),
             "target": "Lv.%d (top-player average %.1f)" % (target, avg),
             "why": "%s%% of top players use it, average Lv. %.1f." % (sb.get("pct"), avg) if sb.get("pct") else "",
             "where": sysinfo["stigmas"]["where"], "how": sysinfo["stigmas"]["how"],
@@ -1212,11 +1293,15 @@ def build_candidates(snap, bench):
 
     # ---- skills ----
     sk = {s["name"]: s for s in snap["skills"] if s["category"] in ("Active", "Passive")}
+    active_sel = snap.get("_activeSel") or {}
     for cat, key in (("Active", "activeSkills"), ("Passive", "passiveSkills")):
+        cat_sel = active_sel.get(cat) or {}
         for name, avg in ((bench or {}).get(key) or {}).items():
             s = sk.get(name)
             if not s:
                 continue
+            if cat_sel.get("customized") and name not in (cat_sel.get("names") or []):
+                continue  # user marked this skill inactive in their real preset
             target = int(math.floor(avg))
             if s["level"] >= target or avg - s["level"] < 2:
                 continue
@@ -1415,6 +1500,7 @@ def analyze(body, record=True):
         overrides = prof.get("overrides") or {}
         raw_snap = snap
         snap, stigma_status = apply_stigma_max(raw_snap, prof)
+        snap, active_sel = apply_active_selection(snap, prof)
         roadmap, manual_done, goals = compute_roadmap(snap, bench, goals, overrides)
         open_ids_all, _, _ = compute_roadmap(snap, bench, [], {})
         newly_api = completed_from_history(prev, snap, bench)
@@ -1433,6 +1519,7 @@ def analyze(body, record=True):
     res = assemble_result(snap, bench, bench_note, goals, roadmap, manual_done, overrides, diff,
                           prev is None, snap_count, path)
     res["stigmaMax"] = stigma_status
+    res["activeSelection"] = active_sel
     return res
 
 
@@ -1757,6 +1844,7 @@ def recompute_saved(body):
         prev = history[-2] if len(history) > 1 else None
         overrides = prof.get("overrides") or {}
         snap, stigma_status = apply_stigma_max(snap, prof)
+        snap, active_sel = apply_active_selection(snap, prof)
         bench, bench_note = get_benchmark(snap.get("className"))
         goals = body.get("goals")
         if goals is None:
@@ -1771,6 +1859,7 @@ def recompute_saved(body):
     res = assemble_result(snap, bench, bench_note, goals, roadmap, manual_done, overrides, diff,
                           prev is None, len(history), path)
     res["stigmaMax"] = stigma_status
+    res["activeSelection"] = active_sel
     return res
 
 
@@ -1816,6 +1905,7 @@ def import_notmeter(body):
         overrides = prof.get("overrides") or {}  # manual checkmarks are always kept
         raw_snap = merge_notmeter(nm, prev)
         snap, stigma_status = apply_stigma_max(raw_snap, prof)
+        snap, active_sel = apply_active_selection(snap, prof)
         if cid and not snap.get("characterId"):
             snap["characterId"] = cid
         bench, bench_note = get_benchmark(snap.get("className"))
@@ -1842,6 +1932,7 @@ def import_notmeter(body):
     result = assemble_result(snap, bench, bench_note, goals, roadmap, manual_done, overrides, diff,
                           prev is None, snap_count, path)
     result["stigmaMax"] = stigma_status
+    result["activeSelection"] = active_sel
     low = sorted([{"slot": g["slot"], "slotLabel": g["slotLabel"], "name": g["name"],
                    "enchant": g.get("enchant"), "soulRate": g.get("soulRate")}
                   for g in snap["gear"] if g.get("soulRate") is not None and g["soulRate"] < 100
@@ -2711,7 +2802,9 @@ def export_html(result):
         (" (Amp %d)" % g["exceed"]) if g.get("exceed") else "", e(g.get("grade") or ""),
         e(", ".join("%s %s" % (x.get("name"), x.get("value") or "") for x in g.get("stones") or []) or "-"))
         for g in s["gear"])
-    stig = "".join("<span class='chip'>%s Lv.%s</span>" % (e(k["name"]), k["level"]) for k in s["skills"] if k["category"] == "Dp" and k["equipped"])
+    stig = "".join("<span class='chip'>%s Lv.%s</span>" % (e(k["name"]), k["level"]) for k in s["skills"] if k["category"] == "Dp" and k.get("active", k["equipped"]))
+    act_sk = "".join("<span class='chip'>%s Lv.%s</span>" % (e(k["name"]), k["level"]) for k in s["skills"] if k["category"] == "Active" and k.get("active", k["equipped"]))
+    pas_sk = "".join("<span class='chip'>%s Lv.%s</span>" % (e(k["name"]), k["level"]) for k in s["skills"] if k["category"] == "Passive" and k.get("active", True))
     daev = "".join("<span class='chip'>%s %s/%s</span>" % (e(b["name"]), b["open"], b["total"]) for b in s["daevanion"])
     manual = "".join("<li>%s</li>" % e(c.get("title") or c["id"]) for c in result.get("manualDone") or [])
     sp = result["statPriorities"]
@@ -2740,7 +2833,9 @@ footer{margin-top:30px;color:#66738a;font-size:12px}
 <h2>Stat priorities for these goals</h2>
 <div>Weapon manastones: %s<br>Armor manastones: %s<br>Accessory soulstones: %s<br>Theostones: %s</div>
 <h2>Equipped Gear</h2><table><tr><th>Slot</th><th>Item</th><th>Enchant</th><th>Grade</th><th>Manastones / Soulstones</th></tr>%s</table>
-<h2>Stigmas (equipped, as reported by PlayNC)</h2><div>%s</div><div class="sub">PlayNC's public API can under-report stigma levels.</div>
+<h2>Active Skills</h2><div>%s</div>
+<h2>Passive Skills</h2><div>%s</div>
+<h2>Stigmas (active)</h2><div>%s</div><div class="sub">%s</div>
 <h2>Daevanion &middot; Current vs Optimal</h2><div>%s</div><h2>Titles &middot; Current vs Optimal</h2>%s
 <h2>Wings &amp; Pet</h2><div>%s &middot; %s</div>
 <footer>Generated by Aion 2 Min-Max Studio on %s from PlayNC's public Aion 2 API. Benchmark: %s. Impact CP figures are estimates that split the gap to the benchmark median across open upgrades.</footer>
@@ -2754,7 +2849,7 @@ footer{margin-top:30px;color:#66738a;font-size:12px}
         ("<h2>Manually marked completed</h2><ul>%s</ul>" % manual) if manual else "",
         e(", ".join(sp["weapon"])), e(", ".join(sp["armor"])), e(", ".join(sp["accessory"])),
         e(", ".join(sp["theostones"]) or "-"),
-        gear_rows, stig or "-", daev_boards_html, title_html, e(s.get("wing") or "-"), e((s.get("pet") or "-") + (" (Lv.%s)" % s["petLevel"] if s.get("petLevel") else "")),
+        gear_rows, act_sk or "-", pas_sk or "-", stig or "-", e(STIGMA_NOTE), daev_boards_html, title_html, e(s.get("wing") or "-"), e((s.get("pet") or "-") + (" (Lv.%s)" % s["petLevel"] if s.get("petLevel") else "")),
         e(result.get("savedAt") or ""), e(((result.get("benchmark") or {}).get("source")) or "general rules"))
 
 
@@ -3062,6 +3157,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, set_goals(body))
             if u.path == "/api/stigmas-maxed":
                 return self._send(200, set_stigmas_maxed(body))
+            if u.path == "/api/active-skills":
+                return self._send(200, set_active_skill(body))
             if u.path == "/api/apply-update":
                 return self._send(200, apply_update(body))
             if u.path == "/api/profiles/delete":
