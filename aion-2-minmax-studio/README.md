@@ -1,75 +1,46 @@
-# Aion 2 Min-Max Studio
+[![Download Aion 2 Min-Max Studio v1.4.0 for Windows](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_Download_Aion_2_Min--Max_Studio_v1.4.0-1--Click%2C_No_Install-2ea44f?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/UsefulRandomApps/aion-2-apps/releases/download/v1.4.0/Aion2_MinMax_Studio.zip)
+[![Latest Release](https://img.shields.io/badge/Latest_Release-v1.4.0-0969da?style=for-the-badge&logo=github&logoColor=white)](https://github.com/UsefulRandomApps/aion-2-apps/releases/latest)
 
-**Unzip -> Double-click `Aion2_MinMax_Studio.exe` (or `Launch_Aion2_MinMax.bat`). No Python or installation required.**
+# [⬇️ Download Aion 2 Min-Max Studio v1.4.0 for Windows (1-Click, No Install)](https://github.com/UsefulRandomApps/aion-2-apps/releases/download/v1.4.0/Aion2_MinMax_Studio.zip)
 
-A small local Windows tool that analyzes any Aion 2 Global character and builds a personal min-max roadmap: **what to pursue first, and where and how to get it**.
+> *Always grab the newest version anytime at [Releases → Latest](https://github.com/UsefulRandomApps/aion-2-apps/releases/latest/download/Aion2_MinMax_Studio.zip).*
+>
+> **Note:** v1.4.0 is a major new release with new rotation and skill optimizers. There may still be a few rough edges — if you spot a bug or unexpected recommendation, please open an issue on [GitHub Issues](https://github.com/UsefulRandomApps/aion-2-apps/issues).
 
-No servers, no hosting, no accounts, no extra Python packages. It only makes normal web requests to PlayNC's public Aion 2 website API (the same data the official armory site shows). It never reads, hooks, or injects into the game client.
+## How to Run
 
-## Run it
+1. **Click Download above.** It saves `Aion2_MinMax_Studio.zip` to your PC.
+2. **Right-click the `.zip` → Extract All.** Pick a folder like your Desktop. Don't run the app from inside the zip.
+3. **Double-click `Launch_Aion2_MinMax.bat`.** No Python install or setup needed — the official Python 3.12 runtime is bundled inside `runtime/`.
 
-1. Right-click the zip, choose **Extract All...**, and pick a folder (for example your Desktop). Do not run the app from inside the zip.
-2. Double-click **Aion2_MinMax_Studio.exe**.
-   - If Windows SmartScreen says "Windows protected your PC" (the launcher is not code-signed), click **More info**, then **Run anyway**.
-   - If you prefer not to use the .exe, double-click **Launch_Aion2_MinMax.bat** instead. It starts the same app.
-3. A clean app window opens (Microsoft Edge or Google Chrome in app mode, no address bar). If neither is installed, it opens in your default browser.
-4. Type a character name, pick the region (NA East, NA West, Europe, Asia, Latin America) and click **Analyze**, or click **Import NotMeter Code (NMCHAR5.)**.
+---
 
-The official Python 3.12 runtime from python.org is bundled in the `runtime` folder, so nothing needs to be installed. The app runs fully locally. Saved characters, checkmarks and settings are stored in your Windows user folder (`%LOCALAPPDATA%\Aion2_MinMax_Studio\profiles`), outside the app folder, so they survive every update. When the app opens it automatically loads the last character you viewed.
+## What's New in v1.4.0
 
-## Updates (v1.2.0)
+- **Rotations Tab (Current vs. Change):** Compare your imported hotbar and macro layout side-by-side against a simulated Change setup, with live DPS, Burst, Buff Uptime, and Tankiness deltas.
+- **Held Multi-Chain Macro Simulator & Optimizer (`Find Optimal Setup`):** Simulates held LMB auto-attack weaving + multi-key macro chains, keeps 0-CD fillers at the bottom of the last macro key, and searches chain priority, macro sequence, and specialties across all 8 classes.
+- **Skills & Abilities Current vs. Optimized View:** Ranks Active, Passive, and Stigma upgrades by modeled DPS & Tankiness gain per level with **Offensive / Balanced / Defensive** pathing and clickable specialization pills.
+- **Cross-Skill Specialization Modeling:** Models cross-skill cooldown reductions, proc triggers, resets, and passive amplifiers (plus reset-on-kill in AoE/trash fights) and downweights MP-regen options unless your rotation actually hits an MP bottleneck.
+- **Smart Macro vs. Manual Classification:** Keeps dashes/gap-closers, on-use limited blocks/shields/immunities, proc-reset skills (`Between Procs`), and stagger/exhaust-window-only skills on Manual keys while allowing high-uptime spec-boosted buffs/shields to stay in the macro.
+- **`.exe`-Free Windows Package:** Launched via `Launch_Aion2_MinMax.bat` using the signed official Python runtime (removes the unsigned wrapper `.exe` that triggered Windows Defender false positives).
 
-The app checks GitHub for a newer release in the background when it opens. If one is available, a gold banner appears: **Update vX.Y.Z available — Update & Restart**. Click it and the app downloads the release, replaces only its own app files (`aion2_minmax.py`, `ui/`, `data/`, `README.md`) and restarts on the same window. The `.exe` launcher and the bundled `runtime/` are never replaced, so Windows SmartScreen does not ask again, and your saved characters are never touched. You can also click **Check updates** next to the version pill in the top bar at any time.
+---
 
-If you are on v1.1.0 or older, download v1.2.0 once from GitHub and unzip it (SmartScreen may ask one last time). From v1.2.0 onward, updates are one click inside the app. Saved characters from an older `profiles` folder next to the app are copied into the user folder automatically on first start.
+# Aion 2 Apps
 
-## What it does
+Lightweight, 1-click local tools for **Aion 2**. Every Windows tool here runs locally with no servers or accounts required — unzip and double-click.
 
-- **Live character data** from PlayNC: profile, Combat Power, Item Level, stats, every equipped item with enchant / Amplify levels, manastones / soulstones, theostones, Arcana, skills, stigmas, Daevanion boards, titles, wings and pet.
-- **Benchmark comparison**: Every class (Gladiator, Templar, Assassin, Ranger, Sorcerer, Spiritmaster, Cleric, Chanter) is compared with the top players of that same class. Bundled per-class benchmarks live in `data/benchmarks.json`; other classes also refresh from the matching public top-player build page on aion2tierlist.com when it is reachable.
-- **#1 → #N upgrade roadmap**: each card shows rank, estimated impact, what you have now vs. the target, and the exact **Where** / **How** to get it (Dragon Lord crafting ladder, dungeon drops, Substance Morph, shops, etc.).
-- **Build goal checkboxes**: Max DPS, Tankiness / Survivability, PvE Hard Mode, PvP. Any combination re-ranks the roadmap, stat priorities, manastone / soulstone and theostone targets.
-- **Hard Mode gates**: progress bars for 220K, 240K, 256.8K (Top-5K median) and the median Combat Power of the top players of the character's own class.
-- **Auto-tracking**: every analysis saves a timestamped snapshot in `<region>_<serverId>_<name>.json` in your user profiles folder. **Refresh Live Data** pulls fresh data and shows a **Progress since last sync** banner (CP delta, Item Level delta, changed slots / stones / stigmas / Daevanion, newly completed upgrades). Finished upgrades drop off the roadmap automatically.
-- **Mark Completed / Already Maxed**: every card has a one-click toggle. It is saved in the character's profile JSON and survives live refreshes. Use **Undo** in the "Marked completed by you" section to restore a card.
-- **All Stigmas Maxed (Lv. 20)** (v1.2.0): one checkbox at the top of the **Skills & Stigmas** tab marks every stigma as Lv. 20 and clears all stigma leveling steps from the roadmap. It is saved in the character's profile and stays on across PlayNC refreshes, NotMeter imports and app updates. It is tied to the stigma patch it was confirmed on; if a later app version notes a new Aion 2 stigma patch, the checkbox asks you to re-confirm with one click.
-- **Preset 1 note & Active checkboxes** (v1.2.1): PlayNC and NotMeter only export Skill/Stigma Preset 1. On the **Skills & Stigmas** tab, every Active skill, Passive skill and Stigma row has an **Active** checkbox. Tick the ones you actually use in Preset 2 or 3 (PvE/PvP). The choice is saved per character and stays across PlayNC refreshes, NotMeter imports and app updates; upgrade recommendations and the exported guide then use your active selection. A small **Reset** link returns a category to Preset 1 as exported.
-- **Dungeon Gear Only (F2P)** (v1.3.0): a Build Goal checkbox. When checked, gear slots whose top-player pick is crafted Dragon Lord gear instead target the best real dungeon / drop item for that slot and class (for example Nuakum, Ancient Spirit, Durvati, Afflicted Bakarma, Enraged Kromede or Ludra drops), with its dungeon source chips. Each switched gear card and Gear & Stones row shows a small **Crafted gear is long-term BiS** note with a **Switch to Crafted BiS** checkbox that puts just that slot back on crafted priority. Slots where you already wear crafted gear at or above the dungeon target's item level are left alone. Choices are saved per character across refreshes, NotMeter imports and updates, and the exported guide mirrors them.
-- **Manual skill level dropdowns** (v1.3.0): every Active skill, Passive skill and Stigma row on the **Skills & Stigmas** tab has a small level dropdown. It starts at the auto-populated PlayNC / NotMeter level (or Lv. 20 with All Stigmas Maxed) and lets you pick the level you really have. Manual levels are saved per character, recalculate the roadmap right away, and survive refreshes, NotMeter imports and updates. The section's **Reset** link returns that section to the auto-populated levels.
-- **Cleaner Pursue First tile** (v1.3.0): the top banner now shows the title, compact Now / Target / impact / source chips and one short next step.
-- **Daevanion & Titles**: each of the 7 Daevanion boards is a card showing current opened nodes vs the class top-player average and the board cap, with a Pursue First badge on the highest-impact board for the checked goals. Click a card to expand the node grid (available after a NotMeter import). The **Stat-Optimized Daevanion Path** then computes the best connected layout for your class and checked Build Goals using exactly the Daevanion points you have already spent on that board (Common 1 pt, Rare 2 pts, Legend 3 pts, Unique/core 4 pts, Start free). Red borders mark tiles to remove, green borders mark tiles to add. Each board header shows **Using your X pts**. Roadmap guide cards can be collapsed by clicking their header. Titles shows equipped Attack / Defense / Etc titles and collected count vs slot priority and the collection target.
-- **NotMeter paste-import**: click **Import NotMeter Code (NMCHAR5.)** next to the search bar and paste a NotMeter character share code (`NMCHAR1.` to `NMCHAR5.`), or drop / choose a decoded NotMeter JSON file. The code is decoded inside the app window by the bundled Brotli decoder (`ui/brotli_decode.js`), so nothing extra needs to be installed. The decoded JSON is checked (uncompressed length and the first 12 bytes of its SHA-256) and sent to the local `/api/import-notmeter` endpoint. If the optional Python `brotli` package happens to be installed, the endpoint can also decode a share code itself.
-  - The import reads the profile, all gear with the exact **Soul Imprint %** of every piece, skills and stigmas, Arcana, all 7 Daevanion boards and the NotMeter character sheet, then merges it with the character's saved profile on this PC.
-  - Manual **Already Maxed / Completed** checkmarks are always kept. NotMeter, like PlayNC, can report base stigma levels, so an import never undoes a stigma you marked as already maxed.
-  - Low Soul Imprint pieces (for example a bracelet at 29.1% or earrings at 71%) get their own roadmap cards, and every gear card shows its Soul Imprint %. Daevanion cards show the exact nodes still unopened on each board, and a summary banner lists the low Soul Imprint pieces and board gaps.
-- **Saved characters** in the left sidebar: click one to switch and refresh it.
-- **Export Shareable Guide**: downloads a single self-contained HTML file of the character's guide that you can post on Discord.
+## Aion 2 Min-Max Studio
 
-## Share with friends
+A small local Windows app that analyzes any Aion 2 Global character and builds a personal min-max roadmap: **what to pursue first, and where and how to get it**.
 
-Send them `Aion2_MinMax_Studio.zip`. They unzip it and double-click `Aion2_MinMax_Studio.exe` (or `Launch_Aion2_MinMax.bat`). No Python, no installer, no setup.
+After the app opens, type a character name, pick the region, and click **Analyze**, or click **Import NotMeter Code (NMCHAR5.)** and paste a NotMeter share code.
 
-`Build_Standalone_EXE.bat` is an optional leftover for building a PyInstaller .exe; it is not needed to run or share the app.
+## Core Features
 
-## Files
-
-| File | Purpose |
-| --- | --- |
-| `Aion2_MinMax_Studio.exe` | 1-click launcher (starts the bundled runtime with no console window) |
-| `aion2_minmax.py` | The app (Python standard library only) |
-| `runtime/` | Bundled official Python 3.12.8 embeddable runtime from python.org, plus `cacert.pem` as an HTTPS certificate fallback |
-| `Launch_Aion2_MinMax.bat` | Plain-text alternative launcher (uses the bundled runtime) |
-| `Build_Standalone_EXE.bat` | Optional one-click .exe build |
-| `ui/` | The app window interface, including the bundled Brotli decoder for NotMeter share codes |
-| `data/benchmarks.json` | Bundled benchmark, item catalog and acquisition sources |
-| `profiles/` | Empty placeholder. Saved characters now live in `%LOCALAPPDATA%\Aion2_MinMax_Studio\profiles` (older saves there are migrated automatically) |
-
-## Command line
-
-`python aion2_minmax.py --no-browser --port 8742` starts the local server without opening a window.
-
-## Notes
-
-- Estimated CP impact splits the gap to the benchmark median across open upgrades by priority; it is guidance, not an exact in-game value.
-- PlayNC profile data updates after the character logs out, so very recent changes may appear on the next sync.
-- If a game patch changes item sources, the bundled `data/benchmarks.json` can be edited by hand.
+- **All 8 Aion 2 classes:** Gladiator, Templar, Assassin, Ranger, Sorcerer, Spiritmaster, Cleric, and Chanter.
+- **Live PlayNC lookup + NotMeter `NMCHAR` share-code import:** Pull a character from PlayNC's public armory data, or paste a NotMeter code (`NMCHAR1.` to `NMCHAR5.`) to include Soul Imprint %, Daevanion boards, QuickBar layout, and skill specializations.
+- **Build Goal checkboxes:** Max DPS, Tankiness / Survivability, PvE Hard Mode, PvP, and Dungeon Gear Only (F2P) — any combination recalculates recommendations live.
+- **Current vs. Optimal gear, stones, titles & expandable Daevanion boards:** Clear **Pursue First** callouts with **Where** and **How** to get each upgrade.
+- **1-click in-app auto-updater:** Checks public GitHub releases automatically when opened and updates app files in place with one click.
+- **Persistent saved characters:** Saved in `%LOCALAPPDATA%\Aion2_MinMax_Studio\profiles` so your characters and settings survive app updates.

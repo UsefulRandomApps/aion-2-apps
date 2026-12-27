@@ -2032,23 +2032,7 @@
    ],
    "weaponType": "Longsword",
    "offhandType": "Guard",
-   "archetype": "Tank / melee",
-   "liveGearCheck": [
-    {
-     "name": "Striker",
-     "server": "Israphel",
-     "pcId": 12,
-     "mainHand": "Splendent Horned Dragon Lord Longsword",
-     "offHand": "Splendent Horned Dragon Lord Guard"
-    },
-    {
-     "name": "Neut",
-     "server": "Triniel",
-     "pcId": 12,
-     "mainHand": "Splendent Horned Dragon Lord Longsword",
-     "offHand": "Splendent Horned Dragon Lord Guard"
-    }
-   ]
+   "archetype": "Tank / melee"
   },
   "gladiator": {
    "className": "Gladiator",
@@ -2460,22 +2444,6 @@
    "weaponType": "Greatsword",
    "offhandType": "Guard",
    "archetype": "Melee DPS",
-   "liveGearCheck": [
-    {
-     "name": "Hawkid",
-     "server": "Kaisinel",
-     "pcId": 6,
-     "mainHand": "Splendent Noble Dragon Lord Greatsword",
-     "offHand": "Splendent Noble Dragon Lord Guard"
-    },
-    {
-     "name": "Free",
-     "server": "Lumiel",
-     "pcId": 8,
-     "mainHand": "Splendent Horned Dragon Lord Greatsword",
-     "offHand": "Splendent Horned Dragon Lord Guard"
-    }
-   ],
    "topGlobalLiveCp": 404152
   },
   "assassin": {
@@ -2900,22 +2868,6 @@
    "weaponType": "Dagger",
    "offhandType": "Guard",
    "archetype": "Melee DPS",
-   "liveGearCheck": [
-    {
-     "name": "Kyoma",
-     "server": "Bakarma",
-     "pcId": 18,
-     "mainHand": "Splendent Noble Dragon Lord Dagger",
-     "offHand": "Splendent Noble Dragon Lord Guard"
-    },
-    {
-     "name": "MisterX",
-     "server": "Bakarma",
-     "pcId": 17,
-     "mainHand": "Splendent Noble Dragon Lord Dagger",
-     "offHand": "Splendent Noble Dragon Lord Guard"
-    }
-   ],
    "topGlobalLiveCp": 383576
   },
   "ranger": {
@@ -3330,22 +3282,6 @@
    "weaponType": "Bow",
    "offhandType": "Guard",
    "archetype": "Ranged physical DPS",
-   "liveGearCheck": [
-    {
-     "name": "Talldos",
-     "server": "Kaisinel",
-     "pcId": 14,
-     "mainHand": "Splendent Noble Dragon Lord Bow",
-     "offHand": "Splendent Noble Dragon Lord Guard"
-    },
-    {
-     "name": "Cata",
-     "server": "Marchutan",
-     "pcId": 15,
-     "mainHand": "Splendent Horned Dragon Lord Bow",
-     "offHand": "Splendent Horned Dragon Lord Guard"
-    }
-   ],
    "topGlobalLiveCp": 391898
   },
   "sorcerer": {
@@ -3768,22 +3704,6 @@
    "weaponType": "Spellbook",
    "offhandType": "Guard",
    "archetype": "Magic DPS",
-   "liveGearCheck": [
-    {
-     "name": "Darkestry",
-     "server": "Kaisinel",
-     "pcId": 26,
-     "mainHand": "Splendent Noble Dragon Lord Spellbook",
-     "offHand": "Splendent Noble Dragon Lord Guard"
-    },
-    {
-     "name": "iFly",
-     "server": "Lumiel",
-     "pcId": 28,
-     "mainHand": "Splendent Horned Dragon Lord Spellbook",
-     "offHand": "Splendent Horned Dragon Lord Guard"
-    }
-   ],
    "topGlobalLiveCp": 394857
   },
   "spiritmaster": {
@@ -4204,22 +4124,6 @@
    "weaponType": "Orb",
    "offhandType": "Guard",
    "archetype": "Magic DPS / summoner",
-   "liveGearCheck": [
-    {
-     "name": "CodeNameL",
-     "server": "Ariel",
-     "pcId": 21,
-     "mainHand": "Splendent Noble Dragon Lord Orb",
-     "offHand": "Splendent Noble Dragon Lord Guard"
-    },
-    {
-     "name": "Sasami",
-     "server": "Nezekan",
-     "pcId": 22,
-     "mainHand": "Splendent Noble Dragon Lord Orb",
-     "offHand": "Splendent Noble Dragon Lord Guard"
-    }
-   ],
    "topGlobalLiveCp": 389759
   },
   "cleric": {
@@ -4654,22 +4558,6 @@
    "weaponType": "Mace",
    "offhandType": "Guard",
    "archetype": "Healer / support",
-   "liveGearCheck": [
-    {
-     "name": "Neverpaws",
-     "server": "Israphel",
-     "pcId": 32,
-     "mainHand": "Splendent Horned Dragon Lord Mace",
-     "offHand": "Splendent Horned Dragon Lord Guard"
-    },
-    {
-     "name": "Caizhi",
-     "server": "Lumiel",
-     "pcId": 32,
-     "mainHand": "Splendent Horned Dragon Lord Mace",
-     "offHand": "Splendent Horned Dragon Lord Guard"
-    }
-   ],
    "topGlobalLiveCp": 420811
   },
   "chanter": {
@@ -5101,22 +4989,6 @@
    "weaponType": "Staff",
    "offhandType": "Guard",
    "archetype": "Support / melee",
-   "liveGearCheck": [
-    {
-     "name": "乂CACTO乂",
-     "server": "Lumiel",
-     "pcId": 36,
-     "mainHand": "Splendent Horned Dragon Lord Staff",
-     "offHand": "Splendent Horned Dragon Lord Guard"
-    },
-    {
-     "name": "SLEDGEHAMMER",
-     "server": "Siel",
-     "pcId": 33,
-     "mainHand": "Splendent Noble Dragon Lord Staff",
-     "offHand": "Splendent Noble Dragon Lord Guard"
-    }
-   ],
    "topGlobalLiveCp": 366883
   }
  }

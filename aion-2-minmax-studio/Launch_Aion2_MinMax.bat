@@ -28,7 +28,7 @@ if not errorlevel 1 (
 echo.
 echo  The bundled runtime folder is missing, and no Python was found on this PC.
 echo  Please unzip the whole Aion2_MinMax_Studio folder again, keeping the
-echo  "runtime" folder next to Aion2_MinMax_Studio.exe.
+echo  "runtime" folder next to Launch_Aion2_MinMax.bat.
 echo.
 pause
 exit /b 1
