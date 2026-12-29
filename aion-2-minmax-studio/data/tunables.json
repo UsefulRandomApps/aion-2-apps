@@ -1,0 +1,391 @@
+{
+  "version": "1.5.0-beta.7",
+  "updated": "2026-12-28",
+  "note": "Versioned simulator tunables and boss stagger/player-CC cadence. User edits are stored separately in profiles/tunables_overrides.json so updates never overwrite personal calibrations.",
+  "tunables": {
+    "multi_hit_extra_ratio": {
+      "value": 0.1,
+      "label": "Multi-Hit Extra Hit Ratio",
+      "unit": "ratio",
+      "min": 0.01,
+      "max": 0.3,
+      "step": 0.005,
+      "category": "damage",
+      "confidence": "community_tested",
+      "source": "aion2maps.com Global client tests (~10% of (Wpn+Atk)*(1+AtkInc)*SkillMult/hits per extra hit; Inven notes 2%-14% variance)"
+    },
+    "perfect_bonus_ratio": {
+      "value": 0.1,
+      "label": "Perfect Hit Bonus Ratio",
+      "unit": "ratio",
+      "min": 0,
+      "max": 0.3,
+      "step": 0.005,
+      "category": "damage",
+      "confidence": "community_tested",
+      "source": "aion2maps.com Global client tests (~10% of (MaxAtk+Atk)*(1+WpnDmgBoost)*SkillMult on Perfect)"
+    },
+    "parry_damage_mult": {
+      "value": 0.5,
+      "label": "Parried Hit Damage Multiplier",
+      "unit": "mult",
+      "min": 0.1,
+      "max": 1,
+      "step": 0.05,
+      "category": "damage",
+      "confidence": "community_tested",
+      "source": "aion2maps.com & Grobs testing (parried/blocked PvE hit deals ~50% damage)"
+    },
+    "parry_slope_per_100_acc_deficit": {
+      "value": 0.08,
+      "label": "Parry Slope (per 100 Acc Deficit)",
+      "unit": "ratio",
+      "min": 0,
+      "max": 0.25,
+      "step": 0.005,
+      "category": "damage",
+      "confidence": "unknown_tunable",
+      "source": "Unconfirmed slope below boss parry-free Accuracy cap; needs in-game NotMeter test"
+    },
+    "rear_crit_bonus_pct": {
+      "value": 5,
+      "label": "Back-Attack Crit Bonus",
+      "unit": "%",
+      "min": 0,
+      "max": 20,
+      "step": 0.5,
+      "category": "damage",
+      "confidence": "community_tested",
+      "source": "aion2maps.com Global fight logs (rear hits crit 3-10 percentage points more often than front)"
+    },
+    "stagger_exhaust_damage_mult": {
+      "value": 1,
+      "label": "Stagger / Exhaust Extra Damage Mult",
+      "unit": "mult",
+      "min": 1,
+      "max": 2,
+      "step": 0.05,
+      "category": "stagger",
+      "confidence": "unknown_tunable",
+      "source": "100% Crit during Stagger is confirmed; any extra flat Exhaust multiplier needs boss log calibration"
+    },
+    "dot_tick_interval_sec": {
+      "value": 2,
+      "label": "DoT Tick Interval",
+      "unit": "s",
+      "min": 0.5,
+      "max": 5,
+      "step": 0.25,
+      "category": "timing",
+      "confidence": "unknown_tunable",
+      "source": "Unconfirmed exact DoT tick cadence; needs 30s NotMeter dummy test"
+    },
+    "dot_snapshot_buffs": {
+      "value": false,
+      "label": "DoT Snapshots Buffs on Cast",
+      "unit": "bool",
+      "category": "timing",
+      "confidence": "unknown_tunable",
+      "source": "Unconfirmed whether DoTs snapshot buffs on cast or evaluate dynamically per tick"
+    },
+    "press_jitter_min_ms": {
+      "value": 14,
+      "label": "Key-Press Jitter Min",
+      "unit": "ms",
+      "min": 0,
+      "max": 50,
+      "step": 1,
+      "category": "timing",
+      "confidence": "community_tested",
+      "source": "aion2maps.com Combat Speed calculator (14-25 ms per-press delay)"
+    },
+    "press_jitter_max_ms": {
+      "value": 25,
+      "label": "Key-Press Jitter Max",
+      "unit": "ms",
+      "min": 0,
+      "max": 80,
+      "step": 1,
+      "category": "timing",
+      "confidence": "community_tested",
+      "source": "aion2maps.com Combat Speed calculator (14-25 ms per-press delay)"
+    },
+    "default_skill_cancel_ms": {
+      "value": 400,
+      "label": "Default Skill Cancel Frame",
+      "unit": "ms",
+      "min": 100,
+      "max": 800,
+      "step": 25,
+      "category": "timing",
+      "confidence": "unknown_tunable",
+      "source": "Median base cancel time across aion2maps Gladiator table (350-450 ms) for skills without measured frames"
+    },
+    "default_lmb_cancel_ms": {
+      "value": 350,
+      "label": "Default LMB Basic Swing Frame",
+      "unit": "ms",
+      "min": 100,
+      "max": 700,
+      "step": 25,
+      "category": "timing",
+      "confidence": "unknown_tunable",
+      "source": "Base basic-attack swing duration before Combat Speed quantization (cannot cancel into itself faster than 100 ms)"
+    },
+    "charge_overhead_ms": {
+      "value": 55,
+      "label": "Charged Skill Overhead",
+      "unit": "ms",
+      "min": 0,
+      "max": 200,
+      "step": 5,
+      "category": "timing",
+      "confidence": "community_tested",
+      "source": "aion2maps.com Combat Speed calculator (+55 ms before 50 ms ceil on charged skills)"
+    },
+    "player_cc_break_reaction_ms": {
+      "value": 250,
+      "label": "Spacebar CC-Break Reaction Time",
+      "unit": "ms",
+      "min": 50,
+      "max": 1500,
+      "step": 25,
+      "category": "cc_break",
+      "confidence": "unknown_tunable",
+      "source": "Tunable human Spacebar reaction time when breaking boss or PvP CC"
+    },
+    "pvp_defense_factor": {
+      "value": 0.075,
+      "label": "PvP Defense Reduction Factor",
+      "unit": "ratio",
+      "min": 0.02,
+      "max": 0.15,
+      "step": 0.005,
+      "category": "pvp",
+      "confidence": "community_tested",
+      "source": "aion2maps.com (sources split between 5% and 10% of Defense per skill use in PvP)"
+    },
+    "pvp_global_damage_mult": {
+      "value": 0.5,
+      "label": "PvP Global Damage Multiplier",
+      "unit": "mult",
+      "min": 0.2,
+      "max": 1,
+      "step": 0.05,
+      "category": "pvp",
+      "confidence": "confirmed",
+      "source": "NCSoft Global patch notes (Dec 23, 2026): ~50% PvP damage reduction for all classes"
+    },
+    "damage_tolerance_form_fit": {
+      "value": "ratio",
+      "label": "Damage Tolerance Form Fit",
+      "unit": "form",
+      "category": "damage",
+      "confidence": "estimate (fitted from 1 fight)",
+      "applied": false,
+      "fittedGlobalScale": 0.782,
+      "source": "Least-squares on one recorded boss fight. Ratio form (1 + damage-boost pile) / (1 + target damage tolerance) scales the published subtraction pile by about 0.782 for this sheet. Not applied: aion2maps Season 2 and the Korean-tested formula both subtract tolerance from the pile, and the ratio form still leaves several skills outside +/-15% per hit."
+    },
+    "defense_subtraction_factor_fit": {
+      "value": 0.1,
+      "label": "PvE Defense Subtraction Factor",
+      "unit": "ratio",
+      "category": "damage",
+      "confidence": "community_tested",
+      "applied": true,
+      "source": "Published PvE defense reduction is 0.1 * (Defense - Penetration), once per skill use. A one-fight fit did not support changing this constant."
+    }
+  },
+  "bossOverrides": {
+    "training_dummy": {
+      "stagger": {
+        "enabled": false,
+        "gaugeHp": 0,
+        "exhaustDurationSec": 0,
+        "cooldownSec": 0,
+        "confidence": "confirmed"
+      },
+      "playerCcMechanics": []
+    },
+    "transcendence_s2": {
+      "stagger": {
+        "enabled": true,
+        "gaugeHp": 450,
+        "exhaustDurationSec": 8,
+        "cooldownSec": 40,
+        "confidence": "unknown_tunable"
+      },
+      "playerCcMechanics": [
+        {
+          "name": "Shockwave Knockdown",
+          "firstAtSec": 22,
+          "intervalSec": 32,
+          "ccType": "knockdown",
+          "durationSec": 2.5,
+          "breakable": true,
+          "confidence": "unknown_tunable"
+        }
+      ]
+    },
+    "hard_krao_draupnir": {
+      "stagger": {
+        "enabled": true,
+        "gaugeHp": 500,
+        "exhaustDurationSec": 8,
+        "cooldownSec": 42,
+        "confidence": "unknown_tunable"
+      },
+      "playerCcMechanics": [
+        {
+          "name": "Tail Sweep Knockdown",
+          "firstAtSec": 20,
+          "intervalSec": 30,
+          "ccType": "knockdown",
+          "durationSec": 2.5,
+          "breakable": true,
+          "confidence": "unknown_tunable"
+        }
+      ]
+    },
+    "hard_urugugu_vakron": {
+      "stagger": {
+        "enabled": true,
+        "gaugeHp": 520,
+        "exhaustDurationSec": 8,
+        "cooldownSec": 42,
+        "confidence": "unknown_tunable"
+      },
+      "playerCcMechanics": [
+        {
+          "name": "Roar Stun",
+          "firstAtSec": 24,
+          "intervalSec": 34,
+          "ccType": "stun",
+          "durationSec": 2.5,
+          "breakable": true,
+          "confidence": "unknown_tunable"
+        }
+      ]
+    },
+    "cradle_normal": {
+      "stagger": {
+        "enabled": true,
+        "gaugeHp": 600,
+        "exhaustDurationSec": 8,
+        "cooldownSec": 45,
+        "confidence": "unknown_tunable"
+      },
+      "playerCcMechanics": [
+        {
+          "name": "Void Slam Knockdown",
+          "firstAtSec": 18,
+          "intervalSec": 28,
+          "ccType": "knockdown",
+          "durationSec": 2.5,
+          "breakable": true,
+          "confidence": "unknown_tunable"
+        }
+      ]
+    },
+    "eternal_ludra": {
+      "stagger": {
+        "enabled": true,
+        "gaugeHp": 650,
+        "exhaustDurationSec": 8,
+        "cooldownSec": 45,
+        "confidence": "unknown_tunable"
+      },
+      "playerCcMechanics": [
+        {
+          "name": "Tempest Knockdown",
+          "firstAtSec": 16,
+          "intervalSec": 26,
+          "ccType": "knockdown",
+          "durationSec": 3,
+          "breakable": true,
+          "confidence": "unknown_tunable"
+        }
+      ]
+    },
+    "cradle_hard": {
+      "stagger": {
+        "enabled": true,
+        "gaugeHp": 750,
+        "exhaustDurationSec": 8,
+        "cooldownSec": 45,
+        "confidence": "unknown_tunable"
+      },
+      "playerCcMechanics": [
+        {
+          "name": "Void Slam Knockdown",
+          "firstAtSec": 15,
+          "intervalSec": 25,
+          "ccType": "knockdown",
+          "durationSec": 3,
+          "breakable": true,
+          "confidence": "unknown_tunable"
+        }
+      ]
+    },
+    "submerged_life_s3": {
+      "stagger": {
+        "enabled": true,
+        "gaugeHp": 800,
+        "exhaustDurationSec": 8,
+        "cooldownSec": 45,
+        "confidence": "unknown_tunable"
+      },
+      "playerCcMechanics": [
+        {
+          "name": "Tidal Crush Stun",
+          "firstAtSec": 16,
+          "intervalSec": 26,
+          "ccType": "stun",
+          "durationSec": 3,
+          "breakable": true,
+          "confidence": "unknown_tunable"
+        }
+      ]
+    },
+    "trash_aoe_4": {
+      "stagger": {
+        "enabled": false,
+        "gaugeHp": 0,
+        "exhaustDurationSec": 0,
+        "cooldownSec": 0,
+        "confidence": "confirmed"
+      },
+      "playerCcMechanics": [
+        {
+          "name": "Pack Stun",
+          "firstAtSec": 18,
+          "intervalSec": 28,
+          "ccType": "stun",
+          "durationSec": 2,
+          "breakable": true,
+          "confidence": "unknown_tunable"
+        }
+      ]
+    },
+    "pvp_duel": {
+      "stagger": {
+        "enabled": false,
+        "gaugeHp": 0,
+        "exhaustDurationSec": 0,
+        "cooldownSec": 0,
+        "confidence": "confirmed"
+      },
+      "playerCcMechanics": [
+        {
+          "name": "Enemy Stun / Knockdown",
+          "firstAtSec": 10,
+          "intervalSec": 18,
+          "ccType": "stun",
+          "durationSec": 2.5,
+          "breakable": true,
+          "confidence": "unknown_tunable"
+        }
+      ]
+    }
+  }
+}

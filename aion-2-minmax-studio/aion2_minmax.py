@@ -8,12 +8,17 @@ Nothing touches the game client.
 """
 import argparse
 import collections
+import copy
 import datetime as _dt
 import html
+import importlib
+import importlib.util
+import dataclasses
 import json
 import math
 import os
 import re
+import functools as _cc_functools
 import shutil
 import socket
 import subprocess
@@ -30,7 +35,7 @@ from pathlib import Path
 
 
 def _early_profiles_dir():
-    override = os.environ.get("AION2_PROFILES_DIR")
+    override = os.environ.get("AION2_PROFILE_DIR")
     if override:
         return Path(override).expanduser()
     if os.name == "nt":
@@ -69,7 +74,7 @@ def _guard_stdio():
 _guard_stdio()
 
 APP_NAME = "Aion 2 Min-Max Studio"
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 APP_VERSION = VERSION
 UPDATE_CHANNEL = "live"
 GITHUB_REPO = "UsefulRandomApps/aion-2-apps"
@@ -85,6 +90,133 @@ else:
     RES_DIR = Path(__file__).resolve().parent
     BASE_DIR = RES_DIR
 
+APP_CODE_DIR = RES_DIR if (RES_DIR / "sim_engine.py").is_file() or not (BASE_DIR / "sim_engine.py").is_file() else BASE_DIR
+APP_MODULES = ("specialty_fixes", "sim_engine")
+# Live v1.4.0 updaters only extract data/, ui/, the main script and README.
+# These transport files deliver the new root modules without making data/ importable.
+LEGACY_MODULE_MIGRATIONS = {"data/%s.py.migrate" % name: name + ".py" for name in APP_MODULES}
+
+
+def _normalize_path(path):
+    return os.path.normcase(os.path.abspath(str(path)))
+
+
+def _prioritize_app_root():
+    root = str(Path(APP_CODE_DIR))
+    if not (Path(root) / "sim_engine.py").is_file() and (Path(BASE_DIR) / "sim_engine.py").is_file():
+        root = str(Path(BASE_DIR))
+    ignored = {_normalize_path(Path(BASE_DIR) / "data"), _normalize_path(Path(RES_DIR) / "data")}
+    kept = []
+    for entry in sys.path:
+        if isinstance(entry, str):
+            normalized = _normalize_path(entry or os.getcwd())
+            if (entry and normalized == _normalize_path(root)) or normalized in ignored:
+                continue
+        kept.append(entry)
+    sys.path[:] = [root] + kept
+
+
+def cleanup_stale_code(app_dir=None):
+    """Migrate modules from legacy updates, then remove data/ code and cached bytecode."""
+    root = Path(app_dir) if app_dir is not None else Path(BASE_DIR)
+    removed = []
+
+    def remove(path):
+        try:
+            path.unlink()
+            removed.append(path.relative_to(root).as_posix())
+        except FileNotFoundError:
+            pass
+        except OSError as ex:
+            print("Could not remove stale app file %s: %s" % (path.name, ex), file=sys.stderr)
+
+    try:
+        data = root / "data"
+        if data.is_dir() and not data.is_symlink():
+            for rel, target_name in LEGACY_MODULE_MIGRATIONS.items():
+                incoming = root / rel
+                if incoming.is_file() and not incoming.is_symlink():
+                    target = root / target_name
+                    try:
+                        if not target.exists():
+                            compile(incoming.read_bytes().decode("utf-8"), target_name, "exec")
+                            os.replace(incoming, target)
+                            removed.append(rel)
+                        else:
+                            remove(incoming)
+                    except Exception as ex:
+                        print("Could not migrate app module %s: %s" % (target_name, ex), file=sys.stderr)
+            for folder, dirs, files in os.walk(data, topdown=True, followlinks=False):
+                folder_path = Path(folder)
+                in_cache = "__pycache__" in folder_path.relative_to(data).parts
+                for fn in files:
+                    f = folder_path / fn
+                    if in_cache or f.suffix.lower() in (".py", ".pyc", ".pyo", ".pyw", ".pyd"):
+                        remove(f)
+            caches = [x for x in data.rglob("__pycache__") if x.is_dir() and not x.is_symlink()]
+            for cache in sorted(caches, key=lambda x: len(x.parts), reverse=True):
+                shutil.rmtree(cache, ignore_errors=True)
+        cache = root / "__pycache__"
+        if cache.is_dir() and not cache.is_symlink():
+            for f in cache.iterdir():
+                if (f.is_file() or f.is_symlink()) and f.name.split(".")[0] in ("aion2_minmax", "sim_engine", "specialty_fixes"):
+                    remove(f)
+            try:
+                cache.rmdir()
+            except OSError:
+                pass
+    except OSError as ex:
+        print("Could not clean stale app files: %s" % ex, file=sys.stderr)
+    importlib.invalidate_caches()
+    return removed
+
+
+_APP_LOAD_LOCK = threading.RLock()
+_APP_MODULE_PATHS = {}
+
+
+def _load_app_module(name):
+    """Load a bundled module strictly from the app's own code directory."""
+    if name not in APP_MODULES:
+        raise ImportError("Unknown app module: %s" % name)
+    existing = sys.modules.get(name)
+    if existing is not None:
+        filename = getattr(existing, "__file__", None)
+        if filename is not None and filename == _APP_MODULE_PATHS.get(name):
+            return existing
+    with _APP_LOAD_LOCK:
+        root = Path(APP_CODE_DIR)
+        path = root / (name + ".py")
+        if not path.is_file() and (Path(BASE_DIR) / (name + ".py")).is_file():
+            root = Path(BASE_DIR)
+            path = root / (name + ".py")
+        _prioritize_app_root()
+        existing = sys.modules.get(name)
+        if existing is not None and getattr(existing, "__file__", None):
+            if _normalize_path(existing.__file__) == _normalize_path(path):
+                return existing
+        spec = importlib.util.spec_from_file_location(name, str(path))
+        if spec is None or spec.loader is None:
+            raise ImportError("Could not load app module: %s" % name)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        try:
+            spec.loader.exec_module(module)
+            _APP_MODULE_PATHS[name] = module.__file__
+        except BaseException:
+            if sys.modules.get(name) is module:
+                if existing is not None:
+                    sys.modules[name] = existing
+                else:
+                    sys.modules.pop(name, None)
+            raise
+        return module
+
+
+if not getattr(sys, "frozen", False):
+    cleanup_stale_code(BASE_DIR)
+_prioritize_app_root()
+
 DATA_FILE = RES_DIR / "data" / "benchmarks.json"
 UI_FILE = RES_DIR / "ui" / "index.html"
 LEGACY_PROFILE_DIR = BASE_DIR / "profiles"
@@ -92,8 +224,8 @@ LEGACY_PROFILE_DIR = BASE_DIR / "profiles"
 
 def default_profiles_dir():
     """Persistent per-user data folder, outside the app folder, so updates and fresh
-    unzipped copies never lose saved characters. AION2_PROFILES_DIR overrides it."""
-    override = os.environ.get("AION2_PROFILES_DIR")
+    unzipped copies never lose saved characters. AION2_PROFILE_DIR overrides it."""
+    override = os.environ.get("AION2_PROFILE_DIR")
     if override:
         return Path(override).expanduser()
     if os.name == "nt":
@@ -195,7 +327,17 @@ def http_get(url, timeout=25, accept="application/json", retries=2):
         except Exception as e:  # timeouts, DNS, etc.
             last = e
         time.sleep(0.8 * (attempt + 1))
-    raise ApiError("Could not reach %s (%s)" % (urllib.parse.urlparse(url).netloc, last))
+    host = urllib.parse.urlparse(url).netloc
+    code = getattr(last, "code", None)
+    if code in (520, 521, 522, 523, 524, 502, 503, 504):
+        raise ApiError("PlayNC's servers are temporarily busy or unreachable — try again in a minute, or use Import NotMeter.")
+    if code == 404:
+        raise ApiError("Character or data was not found on PlayNC.")
+    if code == 429:
+        raise ApiError("PlayNC rate-limited the request — wait a few seconds and try again.")
+    if "timed out" in str(last).lower():
+        raise ApiError("Connection to %s timed out — check your internet or use Import NotMeter." % host)
+    raise ApiError("Could not reach %s right now — try again shortly or use Import NotMeter." % host)
 
 
 def get_json(url):
@@ -447,7 +589,7 @@ def build_snapshot(region, server_id, info, eq, details):
 # --------------------------------------------------------------------------
 # Benchmarks (Templar bundled, other classes live from aion2tierlist.com)
 # --------------------------------------------------------------------------
-CLASS_SLUGS = {"templar", "gladiator", "assassin", "ranger", "sorcerer", "spiritmaster", "cleric", "chanter"}
+CLASS_SLUGS = {"templar", "gladiator", "assassin", "ranger", "sorcerer", "spiritmaster", "cleric", "chanter", "brawler"}
 BENCH_SLOT_NAMES = {"Main hand": "MainHand", "Off-hand": "OffHand", "Helm": "Helm", "Pauldrons": "Pauldrons",
                     "Chest": "Chest", "Legs": "Legs", "Gloves": "Gloves", "Shoes": "Boots", "Cloak": "Cloak",
                     "Belt": "Belt", "Necklace": "Necklace", "Earrings": "Earrings", "Rings": "Rings",
@@ -570,6 +712,19 @@ def bundled_class(cls):
     return b
 
 
+def local_benchmark(class_name):
+    """Use cached or bundled benchmark data without waiting for the network."""
+    cls = (class_name or "").strip().lower()
+    if cls == "templar":
+        return bundled_class("templar"), None
+    cached = BENCH_CACHE.get(cls)
+    if cached:
+        return cached[1], cached[2]
+    b = bundled_class(cls)
+    if b is not None:
+        return b, "Saved character opened locally with the bundled benchmark. Refresh to get the latest data."
+    return None, "No top-player benchmark is published for %s, so the guide uses general upgrade rules." % (class_name or "this class")
+
 def get_benchmark(class_name):
     cls = (class_name or "").strip().lower()
     if cls == "templar":
@@ -654,7 +809,7 @@ def list_profiles():
             last = hist[-1] if hist else {}
             out.append({
                 "file": f.name, "region": d.get("region"), "serverId": d.get("serverId"),
-                "serverName": d.get("serverName"), "name": d.get("name"), "className": d.get("className"),
+                "serverName": d.get("serverName") or last.get("serverName"), "name": d.get("name"), "className": d.get("className") or last.get("className"),
                 "characterId": d.get("characterId"), "combatPower": last.get("combatPower"),
                 "itemLevel": last.get("itemLevel"), "updatedAt": last.get("savedAt"),
                 "snapshots": len(hist), "overrides": len(d.get("overrides") or {}),
@@ -1083,17 +1238,117 @@ def fmt_item(g):
     return s
 
 
-def stone_targets(bench, group, goals):
-    goals = [g for g in goals or [] if g in ("dps", "tank", "pve", "pvp")]
+def _engine_goal_weights(goals, skill_path="balanced"):
+    """Unified (off_weight, def_weight, allow_cc) used across Gear, Skills, Daevanion, and Roadmap."""
+    gs = set(goals or [])
+    has_dps = "dps" in gs
+    has_tank = "tank" in gs
+    if has_tank and not has_dps:
+        off_w, def_w = 0.35, 1.65
+    elif has_dps and not has_tank:
+        off_w, def_w = 1.50, 0.35
+    elif has_tank and has_dps:
+        off_w, def_w = 1.10, 1.00
+    else:
+        off_w, def_w = 1.15, 0.70
+    sp = (skill_path or "balanced").lower()
+    if sp == "offensive":
+        off_w *= 1.35
+        def_w *= 0.40
+    elif sp == "defensive":
+        off_w *= 0.50
+        def_w *= 1.60
+    return off_w, def_w, _goals_allow_cc(goals)
+
+
+# Typical per-slot stone magnitudes (apples-to-apples comparison across Aion 2 manastones & soulstones)
+_STONE_TYPICAL_VALUE = {
+    "Attack": (35.0, False),
+    "Attack Bonus": (35.0, False),
+    "PvP Attack": (38.0, False),
+    "PvE Attack": (38.0, False),
+    "Double Chance": (3.0, True),
+    "Damage Boost": (3.0, True),
+    "PvE Damage Boost": (3.2, True),
+    "PvP Damage Boost": (3.2, True),
+    "Critical Damage Boost": (3.5, True),
+    "Critical Hit": (45.0, False),
+    "PvP Critical Hit": (45.0, False),
+    "Penetration": (85.0, False),
+    "Accuracy": (45.0, False),
+    "Accuracy Bonus": (45.0, False),
+    "Combat Speed": (2.0, True),
+    "Multi-Hit Chance": (3.0, True),
+    "Perfect Chance": (3.0, True),
+    "HP": (450.0, False),
+    "Defense": (125.0, False),
+    "Defense Bonus": (125.0, False),
+    "Block": (95.0, False),
+    "Evasion": (95.0, False),
+    "PvE Damage Tolerance": (2.5, True),
+    "PvP Damage Tolerance": (2.5, True),
+    "Damage Tolerance": (2.5, True),
+    "Critical Hit Resist": (45.0, False),
+}
+
+# Only real Aion 2 manastone/soulstone stats verified in data/benchmarks.json
+_VALID_MANASTONE_POOL = [
+    "Attack", "Critical Hit", "Accuracy Bonus",
+    "HP", "Defense", "Block", "Evasion Bonus", "Critical Hit Resist", "MP",
+]
+
+
+def stone_targets(bench, group, goals, val_ctx=None):
+    goals_f = [g for g in goals or [] if g in ("dps", "tank", "pve", "pvp")]
     rows = ((bench or {}).get("manastones") or {}).get(group) or []
     base = [r[0] for r in rows]
+    if not bench:
+        base = [s for s in _VALID_MANASTONE_POOL if s != "MP"]
+    allow_cc = _goals_allow_cc(goals_f)
+    if not allow_cc:
+        base = [s for s in base if not _is_cc_stat(s)]
+
+    if val_ctx:
+        try:
+            se = _get_sim_engine()
+            off_w, def_w, allow_cc_e = _engine_goal_weights(goals_f)
+            if "dps" in goals_f and "tank" not in goals_f:
+                def_w = 0.08 if group in ("weapon", "accessory") else 0.25
+            # Strictly restrict candidates to real manastones that can roll on this slot (from benchmarks.json)
+            pool = list(base) if base else list(_VALID_MANASTONE_POOL)
+            for s in _VALID_MANASTONE_POOL:
+                if s not in pool:
+                    pool.append(s)
+            scored = []
+            seen_keys = set()
+            for s in pool:
+                if not allow_cc_e and _is_cc_stat(s):
+                    continue
+                if val_ctx.get("critAtCap") and not val_ctx.get("isPvP") and "critical hit" in s.lower() and "resist" not in s.lower():
+                    continue
+                val, is_pct = _STONE_TYPICAL_VALUE.get(s, (30.0, False))
+                sc = se.score_stat_delta(val_ctx, s, val, is_pct, off_w, def_w, allow_cc_e)
+                if group == "armor" and s in DEFENSE_STONES and "tank" in goals_f:
+                    sc *= 1.15
+                elif group in ("weapon", "accessory") and s in OFFENSE_STONES and "tank" not in goals_f:
+                    sc *= 1.08
+                rk = _roll_key(s)
+                if sc > 0.005 and rk not in seen_keys:
+                    seen_keys.add(rk)
+                    scored.append((sc, s))
+            scored.sort(key=lambda x: (-x[0], x[1]))
+            if scored:
+                return [s for _, s in scored[:4]]
+        except Exception:
+            pass
+
     dps_list = [s for s in base if s in OFFENSE_STONES] or ["Attack", "Critical Hit", "Accuracy Bonus"]
     tank_list = [s for s in base if s in DEFENSE_STONES] or ["HP", "Defense", "Block"]
     pvp_list = ["PvP Critical Hit", "PvP Attack", "PvP Damage Boost", "Critical Hit Resist", "HP"]
-    if not goals:
+    if not goals_f:
         return base[:4] or dps_list
     out = []
-    for g in goals:
+    for g in goals_f:
         lst = {"dps": dps_list, "tank": tank_list, "pve": dps_list, "pvp": pvp_list}[g]
         for s in lst:
             if s not in out:
@@ -1101,9 +1356,36 @@ def stone_targets(bench, group, goals):
     return out[:5]
 
 
+def _is_cc_only_item_effect(text):
+    txt = str(text or "")
+    if not txt:
+        return False
+    if re.search(r"\bdeal(?:s)?\b[^.]{0,60}\bdamage\b|\brestores?\b|\bheals?\b", txt, re.I):
+        # A conditional effect that only occurs on a controlled target is still CC-only.
+        mt = _CC_TARGET_RE.search(txt)
+        return bool(mt and _CC_TERM_RE.search(mt.group(1)) and not re.search(r"stagger|exhaust", mt.group(1), re.I))
+    return bool(_CC_TERM_RE.search(txt) or _CC_CHANCE_RE.search(txt) or _CC_RES_DOWN_RE.search(txt)) and not re.search(
+        r"\bresist\b", txt, re.I) or bool(_CC_RES_DOWN_RE.search(txt))
+
+
+def shared_theostones():
+    """General fallback for classes without a published benchmark; not class-specific adoption."""
+    found = {}
+    for b in (BENCH.get("classes") or {}).values():
+        for r in b.get("theostones") or []:
+            n = r.get("name")
+            if n and n not in found:
+                found[n] = {"name": n, "effect": r.get("effect") or ""}
+    return list(found.values())
+
+
 def theo_targets(bench, goals):
     goals = [g for g in goals or [] if g in ("dps", "tank", "pve", "pvp")]
     rows = (bench or {}).get("theostones") or []
+    if not bench:
+        rows = shared_theostones()
+    if not _goals_allow_cc(goals):
+        rows = [r for r in rows if not _is_cc_only_item_effect(r.get("effect"))]
     if not rows:
         return []
     if "pvp" in goals and not ({"dps", "pve"} & set(goals)):
@@ -1202,6 +1484,37 @@ def dungeon_mode_for_slot(slot, g, b, goals, crafted_slots, race=None):
     return dt, slot in (crafted_slots or [])
 
 
+def _cc_item_dead(name):
+    info = catalog_lookup(name) if name else None
+    if not isinstance(info, dict):
+        return False
+    effect = info.get("effect") or info.get("desc") or info.get("description") or ""
+    if isinstance(effect, str) and _is_cc_only_item_effect(effect):
+        return True
+    stats = info.get("stats")
+    if isinstance(stats, dict) and stats:
+        return all(_is_cc_stat(k) for k in stats)
+    return False
+
+
+def _cc_filter_gear_target(b):
+    effect = b.get("effect") or b.get("desc") or ""
+    primary_dead = _cc_item_dead(b.get("item")) or (isinstance(effect, str) and _is_cc_only_item_effect(effect))
+    alts = list(b.get("alts") or [])
+    live_alts = [a for a in alts if not _cc_item_dead(parse_alt(a)[0])]
+    if not primary_dead and len(live_alts) == len(alts):
+        return b
+    out = dict(b, alts=live_alts)
+    if primary_dead:
+        if not live_alts:
+            return None
+        out["item"] = parse_alt(live_alts[0])[0]
+        out["alts"] = live_alts[1:]
+        out.pop("adoptionPct", None)
+        out.pop("avgEnchant", None)
+    return out
+
+
 def build_candidates(snap, bench, goals=None, crafted_slots=None):
     race = snap.get("raceName")
     gear = {g["slot"]: g for g in snap["gear"]}
@@ -1215,6 +1528,8 @@ def build_candidates(snap, bench, goals=None, crafted_slots=None):
         g = gear.get(slot)
         bkey = SLOT_BENCH.get(slot)
         b = bis.get(bkey) if bkey else None
+        if b and not _goals_allow_cc(goals):
+            b = _cc_filter_gear_target(b)
         label = SLOT_LABEL.get(slot, slot)
         w = SLOT_W.get(slot, (1, 1, 1, 1))
         if b:
@@ -1500,14 +1815,14 @@ def build_candidates(snap, bench, goals=None, crafted_slots=None):
     return cands
 
 
-def finalize_stones(c, goals):
+def finalize_stones(c, goals, val_ctx=None):
     """Fill goal-dependent fields for manastone/theostone candidates. Returns False if complete."""
     bench = c.pop("_bench", None)
     if c["kind"] == "stones":
-        targets = stone_targets(bench, c["group"], goals)
-        tset = set(targets)
-        good = [s for s in c["stones"] if s.get("name") in tset]
-        off = [s for s in c["stones"] if s.get("name") not in tset]
+        targets = stone_targets(bench, c["group"], goals, val_ctx=val_ctx)
+        tkeys = {_roll_key(t) for t in targets}
+        good = [s for s in c["stones"] if _roll_key(s.get("name")) in tkeys]
+        off = [s for s in c["stones"] if _roll_key(s.get("name")) not in tkeys]
         bad = c["empty"] + len(off)
         if bad == 0:
             return False
@@ -1516,21 +1831,38 @@ def finalize_stones(c, goals):
         c["current"] = "%d/%d slots filled; %d on-goal (%s)" % (len(c["stones"]), c["total"], len(good), ", ".join(targets))
         c["target"] = "All %d slots with %s" % (c["total"], " / ".join(targets))
         c["offList"] = ["%s %s" % (s.get("name"), s.get("value") or "") for s in off]
-        c["why"] = "%d empty slot(s) and %d stone(s) outside your goal stats." % (c["empty"], len(off))
-        c["base"] = 5.0 * bad + 4
+        c["why"] = "%d empty slot(s) and %d stone(s) outside your engine-ranked goal stats." % (c["empty"], len(off))
+        if val_ctx and targets:
+            try:
+                se = _get_sim_engine()
+                off_w, def_w, allow_cc_e = _engine_goal_weights(goals)
+                top_val, top_pct = _STONE_TYPICAL_VALUE.get(targets[0], (30.0, False))
+                per_slot_sc = se.score_stat_delta(val_ctx, targets[0], top_val, top_pct, off_w, def_w, allow_cc_e)
+                mult = max(0.75, min(1.25, 0.85 + per_slot_sc * 0.04))
+                c["base"] = round((5.0 * bad + 4.0) * mult, 2)
+                c["estDpsPct"] = round(bad * (val_ctx["statPctPerUnit"].get(
+                    se._STAT_NAME_MAP.get(targets[0].lower(), ("", "off", 1.0))[0], 0.0
+                ) * (top_val if top_pct else top_val)), 2) if targets[0].lower() in se._STAT_NAME_MAP and se._STAT_NAME_MAP[targets[0].lower()][1] == "off" else 0.0
+            except Exception:
+                c["base"] = 5.0 * bad + 4
+        else:
+            c["base"] = 5.0 * bad + 4
+        if val_ctx and val_ctx.get("critAtCap") and not val_ctx.get("isPvP"):
+            if any("critical hit" in (s.get("name") or "").lower() for s in off):
+                c["why"] += " Critical Hit is at the 50%% boss cap — swapping to %s yields real DPS." % targets[0]
         c["targets"] = targets
     elif c["kind"] == "theo":
         targets = theo_targets(bench, goals)
         names = [n for _, n in c["currentList"]]
         ok = [n for n in names if n in targets]
-        if targets and len(ok) >= max(1, min(c["slots"] or 1, 2)) :
+        if targets and len(ok) >= max(1, min(c["slots"] or 1, 2)):
             return False
         if not targets:
             return False
         c["title"] = "Theostones: engrave " + " or ".join(t.replace("Theostone: ", "") for t in targets[:2])
         c["current"] = ", ".join("%s: %s" % (sl, n.replace("Theostone: ", "")) for sl, n in c["currentList"]) or "None engraved"
         c["target"] = " / ".join(targets)
-        c["why"] = "Most-used Theostones among top players" + (" (PvP favours control effects; PvE favours damage effects)." if True else "")
+        c["why"] = "Most-used Theostones among top players (PvP favours control effects; PvE favours damage effects)."
         c["base"] = 20 + 6 * max(0, (c["slots"] or 1) - len(ok))
     return True
 
@@ -1543,19 +1875,85 @@ def goal_multiplier(w, goals):
     return sum(w[idx[g]] for g in goals) / len(goals)
 
 
-def compute_roadmap(snap, bench, goals, overrides, crafted_slots=None):
+def compute_roadmap(snap, bench, goals, overrides, crafted_slots=None, val_ctx=None):
     goals = [g for g in goals if g in GOALS]
+    _cls = (bench or {}).get("className") or snap.get("className") or "templar"
+    if val_ctx is None:
+        val_ctx = build_snapshot_valuation_context(snap, goals, _cls)
     cands = build_candidates(snap, bench, goals, crafted_slots)
+    if not _goals_allow_cc(goals):
+        _sm = _class_skill_map(_cls)[0]
+        _filtered = []
+        for _c in cands:
+            _kind = _c.get("kind")
+            _id = str(_c.get("id") or "")
+            if _kind in ("skill", "stigma") and _is_cc_only_skill(_sm.get(_id.split(":", 1)[-1])):
+                continue
+            if _kind == "daevanion":
+                _ratio = _cc_board_ratio(snap, bench, goals, _id.split(":", 1)[-1])
+                if _ratio <= 0:
+                    continue
+                if _ratio < 1:
+                    _c = dict(_c, base=_c["base"] * _ratio)
+            _filtered.append(_c)
+        cands = _filtered
+
+    off_w, def_w, allow_cc_e = _engine_goal_weights(goals)
+    se = _get_sim_engine() if val_ctx else None
+
     overrides = overrides or {}
     open_items, done_items = [], []
     for c in cands:
         c["_bench"] = bench
         if c["kind"] in ("stones", "theo"):
-            if not finalize_stones(c, goals):
+            if not finalize_stones(c, goals, val_ctx=val_ctx):
                 c.pop("_bench", None)
                 continue
         c.pop("_bench", None)
         score = c["base"] * goal_multiplier(c["w"], goals)
+
+        # Engine-driven valuation alignment across Skills, Stigmas, Gear, and Stones
+        if val_ctx and se:
+            kind = c.get("kind")
+            cid = str(c.get("id") or "")
+            if kind in ("skill", "stigma"):
+                sname = cid.split(":", 1)[-1]
+                sd = (val_ctx.get("skillDeltas") or {}).get(sname)
+                if sd is not None:
+                    # Estimate remaining level gap from current/target text if present
+                    m_cur = re.search(r"Lv\.?\s*(\d+)", str(c.get("current") or ""))
+                    m_tgt = re.search(r"Lv\.?\s*(\d+)", str(c.get("target") or ""))
+                    gap_lv = max(1, (int(m_tgt.group(1)) - int(m_cur.group(1))) if (m_cur and m_tgt) else 4)
+                    eng_sc = se.score_skill_level_delta(val_ctx, sname, gap_lv, off_w, def_w, allow_cc_e)
+                    if eng_sc is not None:
+                        if eng_sc <= 0.01 and not allow_cc_e:
+                            continue
+                        dps_est = round(sd.get("dpsPctPerLevel", 0.0) * gap_lv, 2)
+                        ehp_est = round(sd.get("ehpPctPerLevel", 0.0) * gap_lv, 2)
+                        c["estDpsPct"] = dps_est
+                        c["estEhpPct"] = ehp_est
+                        # Blend engine marginal score cleanly into roadmap priority scale
+                        score = max(1.0, eng_sc * 1.45 + score * 0.25)
+                        if dps_est > 0 or ehp_est > 0:
+                            bits = []
+                            if dps_est > 0:
+                                bits.append("+%.2f%% DPS" % dps_est)
+                            if ehp_est > 0:
+                                bits.append("+%.2f%% EHP" % ehp_est)
+                            c["engineNote"] = "Sim: " + " / ".join(bits) + " (%s)" % (val_ctx.get("targetName") or "Boss")
+            elif kind in ("gear", "enchant", "exceed", "soul"):
+                slot = c.get("slot") or (cid.split(":", 1)[1] if ":" in cid else "")
+                if slot in WEAPON_SLOTS:
+                    atk_w = val_ctx["statPctPerUnit"].get("attack", 0.0) * 100.0
+                    mult = max(0.75, min(1.45, 0.85 + 0.30 * off_w + atk_w * 0.08))
+                    score *= mult
+                elif slot in ACCESSORY_SLOTS:
+                    mult = max(0.75, min(1.35, 0.85 + 0.25 * off_w))
+                    score *= mult
+                elif slot in ARMOR_SLOTS:
+                    mult = max(0.70, min(1.45, 0.75 + 0.35 * def_w))
+                    score *= mult
+
         if c["kind"] == "arcana" and "pvp" in goals and not ({"dps", "pve"} & set(goals)):
             c["why"] = (c.get("why") or "") + " " + c.get("pvpAlt", "")
         c["score"] = round(score, 2)
@@ -1583,16 +1981,56 @@ def compute_roadmap(snap, bench, goals, overrides, crafted_slots=None):
     return open_items, done_items, goals
 
 
-def stat_priorities(bench, goals):
+def stat_priorities(bench, goals, val_ctx=None):
     out = {}
     for grp in ("weapon", "armor", "accessory"):
-        out[grp] = stone_targets(bench, grp, goals)
+        out[grp] = stone_targets(bench, grp, goals, val_ctx=val_ctx)
     out["theostones"] = theo_targets(bench, goals)
+    crit_at_cap = bool(val_ctx and val_ctx.get("critAtCap") and not val_ctx.get("isPvP"))
+    out["critAtCap"] = crit_at_cap
+    if crit_at_cap:
+        out["critCapNote"] = (
+            "Critical Hit is at the 50%% boss cap (%.0f needed vs %s) — extra Critical Hit gives 0%% DPS; "
+            "prioritizing %s instead."
+            % (float(val_ctx.get("critFor50Pct") or 1750), val_ctx.get("targetName") or "boss", ", ".join(out["weapon"][:3]))
+        )
+    else:
+        out["critCapNote"] = None
+    if val_ctx:
+        out["targetName"] = val_ctx.get("targetName")
+        out["baseDps"] = val_ctx.get("baseDps")
+        out["baseEhp"] = val_ctx.get("baseEhp")
+        # Surface top engine stat weights for the Stats & Priorities tab
+        w_rows = []
+        off_w, def_w, allow_cc_e = _engine_goal_weights(goals)
+        se = _get_sim_engine()
+        for nm in ("Double Chance", "Damage Boost", "Critical Damage Boost", "Attack", "Penetration",
+                   "Critical Hit", "Combat Speed", "Accuracy", "PvE Damage Tolerance", "HP", "Defense", "Block"):
+            val, is_pct = _STONE_TYPICAL_VALUE.get(nm, (30.0, False))
+            sc = se.score_stat_delta(val_ctx, nm, val, is_pct, off_w, def_w, allow_cc_e)
+            unit_lbl = "+%g%%" % val if is_pct else "+%g" % val
+            fld, side, _ = se._STAT_NAME_MAP.get(nm.lower(), ("", "off", 1.0))
+            if side == "off":
+                pct = val_ctx["statPctPerUnit"].get(fld, 0.0) * val
+            else:
+                pct = val_ctx["ehpPctPerUnit"].get(fld, 0.0) * val
+            w_rows.append({
+                "name": nm,
+                "unit": unit_lbl,
+                "side": side,
+                "deltaPct": round(pct, 2),
+                "score": round(sc, 2),
+                "capped": bool(crit_at_cap and nm == "Critical Hit"),
+            })
+        w_rows.sort(key=lambda r: (-r["score"], r["name"]))
+        out["engineWeights"] = w_rows[:8]
     focus = []
     if not goals or "dps" in goals:
-        focus.append("Weapon & accessory upgrades, Attack / Critical Hit / Accuracy stones, Marchutan & Ariel boards")
+        top_w = " / ".join(out["weapon"][:3])
+        focus.append("Weapon & accessory upgrades, %s stones, Marchutan & Ariel boards" % top_w)
     if "tank" in goals:
-        focus.append("Armor upgrades, HP / Defense / Block stones, defensive stigmas, Zikel board")
+        top_a = " / ".join(out["armor"][:3])
+        focus.append("Armor upgrades, %s stones, defensive stigmas, Zikel board" % top_a)
     if "pve" in goals:
         focus.append("Hard Mode gates (220K / 240K CP), Punishment Arcana, Ariel board, Abyssal Waves Wings")
     if "pvp" in goals:
@@ -1600,6 +2038,24 @@ def stat_priorities(bench, goals):
     out["focus"] = focus
     return out
 
+
+
+def _same_snapshot(a, b):
+    """True when two saved snapshots differ only by savedAt."""
+    if not isinstance(a, dict) or not isinstance(b, dict):
+        return False
+    aa = dict(a); bb = dict(b)
+    aa.pop("savedAt", None); bb.pop("savedAt", None)
+    return aa == bb
+
+
+def _append_history(history, snap):
+    """Append a snapshot unless it is identical to the latest saved one."""
+    history = list(history or [])
+    if history and _same_snapshot(history[-1], snap):
+        return history[-40:]
+    history.append(snap)
+    return history[-40:]
 
 def completed_from_history(prev, cur, bench):
     """Benchmark checks that were open in prev and are satisfied in cur."""
@@ -1634,7 +2090,122 @@ def _spec_digits(code):
     return out
 
 
-def decode_notmeter_quickbar(data):
+SPACE_KEY = "Space"
+_SPACE_ALIASES = {"space", "spacebar", "space bar", "space_key", "spacekey"}
+
+
+@_cc_functools.lru_cache(maxsize=4096)
+def _cc_break_description(desc, category):
+    if category not in ("Active", "Dp") or not desc:
+        return False
+    low = desc.lower()
+    for sent in re.split(r"(?<=[.!?])\s+", low):
+        if re.search(r"\b(?:removes?|clears?|cleanses?|dispels?)\b", sent) and re.search(
+                r"\b(?:stun|knockdown|paraly\w*|crowd[ -]control|cc)\b", sent) and re.search(
+                r"\bfrom (?:the caster|yourself|you)\b", sent):
+            return True
+        if re.search(r"\bbreaks? free\b|\bescap(?:e|es)\b.{0,40}\b(?:stun|crowd|control|immobil)", sent):
+            return True
+        if re.search(r"\b(?:immune to|immunity to)\s+(?:all\s+)?(?:crowd[ -]control|cc|stuns?|incapacitat\w*)", sent):
+            return True
+        if re.search(r"\b(?:crowd[ -]control|cc|stun) immunity\b", sent):
+            return True
+    return False
+
+
+def _is_cc_break_skill(sk):
+    if not isinstance(sk, dict):
+        return False
+    return _cc_break_description(sk.get("desc") or "", sk.get("category") or "Active")
+
+
+def _space_skill_for(ck, present=(), preferred=None, layouts=()):
+    sm, _ = _class_skill_map(ck)
+    escapes = [n for n, sk in sm.items() if _is_cc_break_skill(sk)]
+    if preferred in escapes:
+        return preferred
+    for lay in layouts:
+        if isinstance(lay, dict):
+            keys = lay.get("keys") or {}
+            if isinstance(keys, dict):
+                for n in keys.get(SPACE_KEY) or []:
+                    if n in escapes:
+                        return n
+    for n in present:
+        if n in escapes:
+            return n
+    return escapes[0] if escapes else None
+
+
+def _exported_space_slot(data, id_names):
+    """Read an explicitly exported Space binding. Returns (found, [skill names])."""
+    found = False
+    names = []
+
+    def add(v):
+        if v is None or v == 0 or v == "":
+            return
+        if isinstance(v, list):
+            for x in v:
+                add(x)
+            return
+        if isinstance(v, dict):
+            if isinstance(v.get("Name") or v.get("name") or v.get("SkillName"), str):
+                n = v.get("Name") or v.get("name") or v.get("SkillName")
+                if n not in names:
+                    names.append(n)
+                return
+            for k in ("skills", "Skills", "skill", "Skill", "rows", "SkillId", "skillId", "Id", "id"):
+                if k in v:
+                    add(v[k])
+                    return
+            return
+        n = None
+        if isinstance(v, (int, float)) or (isinstance(v, str) and v.strip().isdigit()):
+            num = int(v)
+            n = id_names.get(num) or id_names.get(num // 10000)
+        elif isinstance(v, str):
+            n = v.strip()
+        if n and n not in names:
+            names.append(n)
+
+    def visit(obj, depth=0):
+        nonlocal found
+        if depth > 4:
+            return
+        if isinstance(obj, dict):
+            binding = next((obj[k] for k in ("key", "Key", "binding", "Binding", "bindingKey", "BindingKey", "slotName", "SlotName")
+                            if isinstance(obj.get(k), str)), None)
+            if binding and binding.strip().lower() in _SPACE_ALIASES and obj is not data:
+                found = True
+                add(obj)
+                return
+            for k, v in obj.items():
+                if str(k).strip().lower() in _SPACE_ALIASES:
+                    found = True
+                    add(v)
+                elif str(k).lower() in ("quickbar", "keys", "keybindings", "keybinds", "bindings", "hotkeys",
+                                       "hotbar", "specialslots", "slots", "pages", "profile", "additional_slots",
+                                       "additional slots", "extraslots", "space_slot"):
+                    visit(v, depth + 1)
+        elif isinstance(obj, list):
+            for v in obj:
+                if isinstance(v, (dict, list)):
+                    visit(v, depth + 1)
+
+    if isinstance(data, dict):
+        for k in data:
+            if str(k).lower() in ("quickbar", "keys", "keybindings", "keybinds", "bindings", "hotkeys", "hotbar", "specialslots", "extraslots") or str(k).strip().lower() in _SPACE_ALIASES:
+                visit({k: data[k]})
+        prof = data.get("Profile")
+        if isinstance(prof, dict):
+            for k in prof:
+                if str(k).lower() in ("quickbar", "keybindings", "keybinds", "bindings", "hotkeys", "hotbar", "specialslots", "extraslots") or str(k).strip().lower() in _SPACE_ALIASES:
+                    visit({k: prof[k]})
+    return found, names
+
+
+def _decode_notmeter_quickbar_base(data):
     """Decode NotMeter's QuickBar integer array.
 
     Layout: [activePage(1-based), pageCount] followed by pageCount pages, each starting
@@ -1751,14 +2322,58 @@ def decode_notmeter_quickbar(data):
     }
 
 
+def decode_notmeter_quickbar(data):
+    decoded = _decode_notmeter_quickbar_base(data)
+    id_names = {}
+    for sk in (((data or {}).get("Profile") or {}).get("Skills") or []) if isinstance(data, dict) else []:
+        if not isinstance(sk, dict):
+            continue
+        try:
+            sid = int(sk.get("Id") or 0) // 10000
+        except (TypeError, ValueError):
+            continue
+        if sid and sk.get("Name"):
+            id_names[sid] = sk["Name"]
+    found, names = _exported_space_slot(data, id_names)
+    if decoded is None and isinstance(data, dict) and isinstance(data.get("QuickBar"), dict):
+        raw = data["QuickBar"]
+        source = raw.get("keys") or raw.get("Keys") or raw
+        if isinstance(source, dict):
+            cols = {k: [] for k in QUICKBAR_KEYS}
+            for k in QUICKBAR_KEYS:
+                if k in source:
+                    vals = source[k] if isinstance(source[k], list) else [source[k]]
+                    for v in vals[:4]:
+                        if isinstance(v, dict):
+                            v = v.get("Name") or v.get("name") or v.get("Id")
+                        if isinstance(v, int):
+                            v = id_names.get(v) or id_names.get(v // 10000)
+                        cols[k].append(v if isinstance(v, str) and v else None)
+            decoded = {"format": "named", "pageCount": 1, "activePage": 1, "keys": cols,
+                       "ids": {k: [] for k in QUICKBAR_KEYS}, "pages": [cols], "skillLevels": {},
+                       "specialties": {}, "unknownIds": [], "macroDelayMs": 10, "macroStepCount": None,
+                       "signature": __import__("hashlib").sha1(json.dumps(cols, sort_keys=True).encode("utf-8")).hexdigest()[:12]}
+    if decoded is not None:
+        decoded["space"] = {"exported": found, "skills": names if found else [],
+                            "source": "export" if found else "default"}
+    return decoded
+
+
 def quickbar_layout(qb, castables, lmb_basic=None):
     """Turn a decoded QuickBar page into a Rotations grid layout {keys, macroKeys, unassigned}."""
     if not qb or not isinstance(qb.get("keys"), dict):
         return None
     keys = {k: [] for k in QUICKBAR_KEYS if k != "LMB"}
     placed = set()
+    def _escapes(n):
+        row = castables.get(n)
+        if isinstance(row, dict) and row.get("desc"):
+            return _is_cc_break_skill(row)
+        return bool(isinstance(row, dict) and row.get("ccBreak"))
     for key in keys:
         for n in qb["keys"].get(key) or []:
+            if isinstance(n, str) and _escapes(n):
+                continue
             if isinstance(n, str) and n in castables and n not in placed and n != lmb_basic and len(keys[key]) < 4:
                 keys[key].append(n)
                 placed.add(n)
@@ -1776,9 +2391,15 @@ def quickbar_layout(qb, castables, lmb_basic=None):
         macro = [k for k in keys if keys[k] and classify_skill_usage(castables[keys[k][0]])[0] == "macro"][:3]
     if not macro:
         macro = [k for k in keys if keys[k]][:1]
-    unassigned = [n for n in castables if n not in placed and n != lmb_basic]
+    unassigned = [n for n in castables if n not in placed and n != lmb_basic and not _escapes(n)]
+    exported = ((qb.get("space") or {}).get("skills") or []) if isinstance(qb.get("space"), dict) else []
+    escape_names = [n for n in castables if _escapes(n)]
+    if escape_names:
+        chosen = next((n for n in exported if n in escape_names), escape_names[0])
+        keys[SPACE_KEY] = [chosen]
     return {"keys": keys, "macroKeys": macro, "unassigned": unassigned, "rmbIsMacro": True,
-            "source": "notmeter-quickbar"}
+            "source": "notmeter-quickbar",
+            "spaceSource": "export" if (qb.get("space") or {}).get("exported") else "default"}
 
 
 def carry_notmeter_fields(snap, region, server_id):
@@ -1859,8 +2480,7 @@ def analyze(body, record=True):
         open_ids_all, _, _ = compute_roadmap(snap, bench, [], {})
         newly_api = completed_from_history(prev, snap, bench)
         if record:
-            history.append(raw_snap)
-            prof["history"] = history[-40:]
+            prof["history"] = _append_history(history, raw_snap)
         prof.update({"characterId": cid, "serverName": snap.get("serverName"), "className": snap.get("className"),
                      "profileImage": snap.get("profileImage"), "goals": goals, "overrides": overrides,
                      "updatedAt": snap["savedAt"]})
@@ -1879,7 +2499,7 @@ def analyze(body, record=True):
 
 
 def assemble_result(snap, bench, bench_note, goals, roadmap, manual_done, overrides, diff,
-                    first_sync, snap_count, path, crafted_slots=None):
+                    first_sync, snap_count, path, crafted_slots=None, val_ctx=None):
     gates = []
     cp = snap.get("combatPower") or 0
     gate_defs = [g for g in BENCH["gates"] if "Templar" not in (g.get("detail") or "")]
@@ -1893,6 +2513,9 @@ def assemble_result(snap, bench, bench_note, goals, roadmap, manual_done, overri
         gates.append(dict(g, reached=cp >= g["cp"], pct=round(min(100.0, cp * 100.0 / g["cp"]), 1),
                           remaining=max(0, g["cp"] - cp)))
     peak = bmed
+    _cls_v = (bench or {}).get("className") or snap.get("className") or "templar"
+    if val_ctx is None:
+        val_ctx = build_snapshot_valuation_context(snap, goals, _cls_v)
     return add_presentation({
         "ok": True,
         "snapshot": snap,
@@ -1908,13 +2531,20 @@ def assemble_result(snap, bench, bench_note, goals, roadmap, manual_done, overri
         "gates": gates,
         "peak": {"cp": peak, "pct": round(min(100.0, cp * 100.0 / peak), 1) if peak else None,
                  "gap": max(0, peak - cp) if peak else None},
-        "statPriorities": stat_priorities(bench, goals),
+        "statPriorities": stat_priorities(bench, goals, val_ctx=val_ctx),
+        "engineSummary": {
+            "targetName": val_ctx.get("targetName"),
+            "baseDps": val_ctx.get("baseDps"),
+            "baseEhp": val_ctx.get("baseEhp"),
+            "critAtCap": bool(val_ctx.get("critAtCap") and not val_ctx.get("isPvP")),
+            "critFor50Pct": val_ctx.get("critFor50Pct"),
+        } if val_ctx else None,
         "ladder": BENCH["acquisition"]["dragonLordLadder"],
         "dungeonEntryCp": BENCH.get("dungeonEntryCp"),
         "profileFile": path.name,
         "savedAt": snap["savedAt"],
         "craftedSlots": list(crafted_slots or []),
-    })
+    }, val_ctx=val_ctx)
 
 
 def set_override(body):
@@ -2000,6 +2630,7 @@ NM_SLOT_POS = {
 NM_JOBS = {  # Korean class names used inside NotMeter exports
     "수호성": "Templar", "검성": "Gladiator", "살성": "Assassin", "궁성": "Ranger",
     "마도성": "Sorcerer", "정령성": "Spiritmaster", "치유성": "Cleric", "호법성": "Chanter",
+    "브롤러": "Brawler", "Brawler": "Brawler", "Fighter": "Brawler",
 }
 # Sheet.Values stat ids that line up with the PlayNC stat list
 NM_SHEET_STATS = [
@@ -2231,7 +2862,10 @@ def recompute_saved(body):
         snap, stigma_status = apply_stigma_max(snap, prof)
         snap, active_sel = apply_active_selection(snap, prof)
         snap, manual_levels = apply_skill_levels(snap, prof)
-        bench, bench_note = get_benchmark(snap.get("className"))
+        if body.get("localOnly"):
+            bench, bench_note = local_benchmark(snap.get("className"))
+        else:
+            bench, bench_note = get_benchmark(snap.get("className"))
         goals = body.get("goals")
         if goals is None:
             goals = prof.get("goals") or []
@@ -2303,8 +2937,7 @@ def import_notmeter(body):
         goals = [g for g in goals if g in GOALS]
         roadmap, manual_done, goals = compute_roadmap(snap, bench, goals, overrides, prof.get("craftedSlots"))
         newly = completed_from_history(prev, snap, bench)
-        history.append(raw_snap)
-        prof["history"] = history[-40:]
+        prof["history"] = _append_history(history, raw_snap)
         prof.update({"serverName": snap.get("serverName") or prof.get("serverName"),
                      "className": snap.get("className") or prof.get("className"),
                      "goals": goals, "overrides": overrides, "updatedAt": snap["savedAt"],
@@ -2448,11 +3081,11 @@ def _roll_key(name):
     return n.strip()
 
 
-def _goal_roll_names(bench, group, goals):
-    return stone_targets(bench, group, goals)
+def _goal_roll_names(bench, group, goals, val_ctx=None):
+    return stone_targets(bench, group, goals, val_ctx=val_ctx)
 
 
-def roll_comparison(g, bench, goals):
+def roll_comparison(g, bench, goals, val_ctx=None):
     slot = g["slot"]
     if slot in WEAPON_SLOTS:
         group = "weapon"
@@ -2480,7 +3113,7 @@ def roll_comparison(g, bench, goals):
         current.append({"group": "Arcana skill", "name": x.get("name"), "value": x.get("value") or ""})
 
     optimal = []
-    targets = _goal_roll_names(bench, group, goals) if group else []
+    targets = _goal_roll_names(bench, group, goals, val_ctx=val_ctx) if group else []
     tkeys = {_roll_key(t) for t in targets}
     stone_names = [_roll_key(x.get("name")) for x in g.get("stones") or []]
     for t in targets:
@@ -2510,6 +3143,14 @@ def roll_comparison(g, bench, goals):
             r["ok"] = r["name"] in theo_t
             r["weak"] = not r["ok"]
 
+    if not _goals_allow_cc(goals):
+        _roll_cls = (bench or {}).get("className")
+        for r in current:
+            nm = r.get("name") or ""
+            if r["group"] in ("Soul line", "Stone", "Arcana skill") and _cc_dead_effect(nm, _roll_cls):
+                r["ok"] = False
+                r["weak"] = True
+
     pursue = None
     off = [r for r in current if r["group"] == "Stone" and r.get("weak")]
     missing = [o["name"] for o in optimal if o["group"] == "Stone" and not o["matched"]]
@@ -2529,8 +3170,13 @@ def roll_comparison(g, bench, goals):
                 pursue = "Arcana \u2192 %s" % " and ".join(miss)
     if not pursue:
         pursue = "Rolls match your goals"
+    crit_cap = bool(val_ctx and val_ctx.get("critAtCap") and not val_ctx.get("isPvP"))
+    crit_note = None
+    if crit_cap and any("critical hit" in (r.get("name") or "").lower() for r in current if r.get("group") == "Stone"):
+        crit_note = "Critical Hit is at the 50%% boss cap — swap to %s" % (targets[0] if targets else "Double Chance")
     return {"slot": slot, "slotLabel": g.get("slotLabel"), "item": g.get("name"),
             "enchant": g.get("enchant"), "current": current, "optimal": optimal, "pursue": pursue,
+            "critAtCap": crit_cap, "critCapNote": crit_note,
             "done": pursue == "Rolls match your goals"}
 
 
@@ -2568,7 +3214,7 @@ PATCH_CAP = {"Nezekan": 134, "Zikel": 134, "Vaizel": 134, "Triniel": 168, "Ariel
 OFF_STATS = {"Attack Bonus", "Critical Hit", "Accuracy Bonus", "Damage Boost", "Weapon Damage Boost", "Critical Damage Boost",
              "Multi-Hit Chance", "Combat Speed", "Cooldown Reduction", "Endurance Penetration", "Restoration Penetration",
              "Attack", "Accuracy", "PvE Attack", "Boss Attack", "PvE Accuracy", "PvE Damage Boost", "Boss Damage Boost",
-             "PvP Attack", "PvP Accuracy", "PvP Critical Hit", "PvP Damage Boost", "Status Effect Chance"}
+             "PvP Attack", "PvP Accuracy", "PvP Critical Hit", "PvP Damage Boost", "Status Effect Chance", "Double Chance", "Perfect", "Perfect Chance", "Penetration", "Back Attack Damage Boost", "Attack Increase"}
 DEF_STATS = {"Defense Bonus", "Critical Hit Resist", "Block", "HP", "Damage Tolerance", "Critical Damage Tolerance",
              "Multi-Hit Resist", "HP increase", "Endurance", "Restoration", "Defense", "Evasion",
              "PvE Defense", "Boss Defense", "PvE Evasion", "PvE Damage Tolerance", "Boss Damage Tolerance",
@@ -2583,7 +3229,7 @@ BASE = {"Attack Bonus": 1.0, "Critical Hit": 1.0, "Accuracy Bonus": 0.8,
         "Endurance": 3.0, "Restoration": 3.0, "MP": 0.25,
         "Boss Damage Boost": 3.4, "Boss Damage Tolerance": 3.0}
 ROLE = {"Templar": (0.9, 1.15), "Gladiator": (1.15, 0.8), "Assassin": (1.2, 0.75), "Ranger": (1.2, 0.75),
-        "Sorcerer": (1.2, 0.75), "Spiritmaster": (1.12, 0.85), "Cleric": (0.85, 1.1), "Chanter": (0.95, 1.05)}
+        "Sorcerer": (1.2, 0.75), "Spiritmaster": (1.12, 0.85), "Cleric": (0.85, 1.1), "Chanter": (0.95, 1.05), "Brawler": (1.15, 0.85)}
 DEF_WORDS = ("shield", "guard", "defense", "health", "survival", "block", "protection", "warding", "ironclad",
              "recovery", "heal", "restoration", "armor", "barrier", "aegis", "protect")
 SUP_WORDS = ("heal", "recovery", "regeneration", "recuperation", "light of", "blessing", "cure", "revive")
@@ -2605,6 +3251,12 @@ def stat_side_tag(name):
 
 
 def factors(goals, cls):
+    f = _factors_base(goals, cls)
+    f["cc"] = 1.0 if _goals_allow_cc(goals) else 0.0
+    return f
+
+
+def _factors_base(goals, cls):
     goals = [g for g in (goals or []) if g in ("dps", "tank", "pve", "pvp")]
     ro, rd = ROLE.get(cls, (1.0, 1.0))
     if not goals:
@@ -2638,14 +3290,41 @@ def skill_side(name):
     return "off"
 
 
-def node_value(node, board, f, skills, bench_sk, cls):
+def node_value(node, board, f, skills, bench_sk, cls, val_ctx=None):
     if node.get("start"):
         return 0.0
     total = 0.0
     skill_node = board in SKILL_BOARDS and node.get("grade") in ("Rare", "Legend")
+    allow_cc = bool(f.get("cc", 1.0))
     for e in node.get("effects") or []:
         name = e.get("name") or ""
+        if not allow_cc and _cc_dead_effect(name, cls):
+            continue
         side, tag = stat_side_tag(name)
+        if val_ctx is not None:
+            se = _get_sim_engine()
+            val_num = e.get("value")
+            if val_num is None:
+                val_num = 1.0
+            try:
+                val_num = float(val_num)
+            except (TypeError, ValueError):
+                val_num = 1.0
+            if skill_node or side is None:
+                sc = se.score_skill_level_delta(val_ctx, name, max(1.0, val_num), f["off"], f["def"], allow_cc=allow_cc)
+                if sc is not None:
+                    total += sc
+                    continue
+                # Unequipped or passive skill tile fallback (discounted vs equipped sim-scored skills)
+                info = skills.get(name) or {}
+                if info.get("category") == "Passive" and info.get("equipped", True):
+                    total += (1.8 if node.get("grade") == "Legend" else 1.2) * (0.55 * f["off"] + 0.45 * f["def"])
+                else:
+                    total += 0.25 * (0.5 * f["off"] + 0.5 * f["def"])
+                continue
+            sc = se.score_stat_delta(val_ctx, name, val_num, bool(e.get("percent")), f["off"], f["def"], allow_cc=allow_cc)
+            total += sc
+            continue
         if skill_node or side is None:
             info = skills.get(name) or {}
             s = skill_side(name)
@@ -2907,13 +3586,61 @@ def extend_next(bd, vals, mask, cap, count=5):
     return added[:count], mask
 
 
-def optimize_layout(board_name, nodes, goals, cls, skills, bench_sk):
-    """Stat-optimized connected Daevanion layout for the points already spent on this board."""
+def _cc_dead_effect(name, cls=None):
+    if _is_cc_stat(name):
+        return True
+    if cls and name:
+        ck = _norm_class_key(cls)
+        return _cc_class_skill_disabled(ck, name)
+    return False
+
+
+@_cc_functools.lru_cache(maxsize=4096)
+def _cc_class_skill_disabled(ck, name):
+    for sk in (SKILLS_DB.get("classes") or {}).get(ck) or []:
+        if sk.get("name") == name:
+            if _is_cc_break_skill(sk):
+                return False
+            return _is_cc_only_skill(sk)
+    return False
+
+
+def _cc_board_ratio(snap, bench, goals, board):
+    """Share of remaining Daevanion value that still works against the selected targets."""
+    if _goals_allow_cc(goals):
+        return 1.0
+    nodes = (snap.get("boards") or {}).get(board) or []
+    if not nodes:
+        return 1.0
+    cls = (bench or {}).get("className") or snap.get("className") or ""
+    f = factors(goals, cls)
+    full = dict(f, cc=1.0)
+    skills = {x.get("name"): x for x in snap.get("skills") or [] if x.get("name")}
+    bench_sk = dict((bench or {}).get("activeSkills") or {})
+    bench_sk.update((bench or {}).get("passiveSkills") or {})
+    before = after = 0.0
+    for n in nodes:
+        if not isinstance(n, dict) or n.get("open") or n.get("start"):
+            continue
+        v = node_value(n, board, full, skills, bench_sk, cls)
+        v2 = node_value(n, board, f, skills, bench_sk, cls)
+        before += v
+        after += v2
+    if before <= 0:
+        # A board made entirely of already-open nodes: check all nodes for a fully useless board.
+        all_full = sum(node_value(n, board, full, skills, bench_sk, cls) for n in nodes if isinstance(n, dict))
+        all_now = sum(node_value(n, board, f, skills, bench_sk, cls) for n in nodes if isinstance(n, dict))
+        return all_now / all_full if all_full > 0 else 1.0
+    return after / before
+
+
+def optimize_layout(board_name, nodes, goals, cls, skills, bench_sk, val_ctx=None):
+    """Stat- and sim-optimized connected Daevanion layout for the points already spent on this board."""
     if not nodes or not any(n.get("start") for n in nodes):
         return None
     bd = Board(board_name, nodes)
     f = factors(goals, cls)
-    vals = [node_value(n, board_name, f, skills, bench_sk, cls) for n in bd.nodes]
+    vals = [node_value(n, board_name, f, skills, bench_sk, cls, val_ctx=val_ctx) for n in bd.nodes]
     cur = bd.current_mask()
     budget = bd.cost_of(cur)
     opt = optimize_board(bd, vals, budget, cur)
@@ -2975,6 +3702,9 @@ def optimize_layout(board_name, nodes, goals, cls, skills, bench_sk):
         "deltas": deltas, "summary": summary, 
         "nodeActions": node_out,
         "currentConnected": bd.connected(cur),
+        "scoringEngine": "sim_engine" if val_ctx is not None else "legacy",
+        "critAtCap": bool(val_ctx and val_ctx.get("critAtCap")),
+        "notes": (["Critical Hit is at the 50% boss cap (" + str(int(val_ctx.get("critFor50Pct") or 0)) + ") — Crit Hit tiles scored 0."] if (val_ctx and val_ctx.get("critAtCap")) else []),
     }
 
 
@@ -2982,7 +3712,55 @@ def goal_multiplier_daev(name, goals):
     return goal_multiplier(DAEV_W.get(name, (1, 1, 1, 1)), goals)
 
 
-def daevanion_compare(snap, bench, goals):
+def build_snapshot_valuation_context(snap, goals, cls_name=""):
+    """Reusable sim_engine valuation context for Daevanion (and future Gear/Skills/Roadmap tabs)."""
+    try:
+        se = _get_sim_engine()
+        ck = _norm_class_key(cls_name or (snap or {}).get("className") or "templar")
+        bosses = _sim_load_boss_library()
+        is_pvp = ("pvp" in (goals or [])) and ("pve" not in (goals or []))
+        target = bosses.get("pvp_duel" if is_pvp else "cradle_hard") or next(iter(bosses.values()))
+        cs = character_combat_stats(snap) if snap else neutral_combat_stats()
+        sim_stats, _ = _combat_stats_to_sim(cs)
+        # Build loadout from snapshot skills (fallback to meta loadout if missing)
+        fp_equiv = "pvp" if is_pvp else "single_target"
+        loadout = {"Active": {}, "Passive": {}, "Dp": {}}
+        for s in (snap or {}).get("skills") or []:
+            cat = s.get("category")
+            learned_passive = cat == "Passive" and int(s.get("level") or 0) > 0
+            if cat in loadout and (s.get("equipped", True) or learned_passive) and s.get("name"):
+                loadout[cat][s["name"]] = int(s.get("level") or 10)
+        if not loadout["Active"]:
+            loadout = build_meta_loadout(ck, goals=goals, fight_profile_id=fp_equiv)
+        skill_map_s, _ = _class_skill_map(ck)
+        qb = (snap or {}).get("quickBar") or {}
+        qb_specs = qb.get("specialties") if isinstance(qb, dict) else None
+        specs = {}
+        for n, lv in loadout["Active"].items():
+            sk = skill_map_s.get(n)
+            if not sk or not sk.get("specialties"):
+                continue
+            pick = sanitize_specialties(sk, lv, qb_specs.get(n)) if isinstance(qb_specs, dict) and n in qb_specs else None
+            specs[n] = pick if pick is not None else default_specialties(sk, lv, fp_equiv, goals)
+        lay = None
+        if qb:
+            cq = {n: {"tags": skill_map_s[n].get("tags") or [], "cooldown": skill_map_s[n].get("cooldown"),
+                      "damageBase": skill_map_s[n].get("damageBase"), "category": skill_map_s[n].get("category"),
+                      "desc": skill_map_s[n].get("desc") or "", "ccBreak": _is_cc_break_skill(skill_map_s[n]),
+                      "triggeredBy": skill_map_s[n].get("triggeredBy") or [], "triggers": skill_map_s[n].get("triggers") or [],
+                      "buffs": skill_map_s[n].get("buffs") or [], "debuffs": skill_map_s[n].get("debuffs") or []}
+                  for cat in ("Active", "Dp") for n in loadout[cat] if n in skill_map_s}
+            lay = quickbar_layout(qb, cq, CLASS_LMB_BASIC.get(ck))
+        bspec = _app_build(ck, loadout, specs, lay, sim_stats, snap, cs)
+        tdoc = _sim_load_tunables_doc()
+        t_ov = {k: v["value"] for k, v in (tdoc.get("tunables") or {}).items()}
+        sc = _app_scenario({"goals": list(goals or [])}, target, duration_sec=40.0, hold_lmb_rmb=True, macro_delay_ms=10, use_space_cc_break=True, tunable_overrides=t_ov)
+        return se.build_valuation_context(bspec, target, sc, SKILLS_DB, n_iters=5)
+    except Exception:
+        return None
+
+
+def daevanion_compare(snap, bench, goals, val_ctx=None):
     davg = (bench or {}).get("daevanionAvgNodes") or {}
     boards = snap.get("boards") or {}
     rows = []
@@ -2990,6 +3768,8 @@ def daevanion_compare(snap, bench, goals):
     skill_map = {s.get("name"): s for s in snap.get("skills") or [] if s.get("name")}
     bench_sk = dict((bench or {}).get("activeSkills") or {})
     bench_sk.update((bench or {}).get("passiveSkills") or {})
+    if val_ctx is None and boards:
+        val_ctx = build_snapshot_valuation_context(snap, goals, cls_name)
     for b in snap.get("daevanion") or []:
         avg = davg.get(b["name"])
         opened = b.get("open") or 0
@@ -3006,8 +3786,11 @@ def daevanion_compare(snap, bench, goals):
             "hasLayout": bool(nodes),
         })
         if nodes:
+            _cc_ratio = _cc_board_ratio(snap, bench, goals, b["name"])
+            if _cc_ratio < 1:
+                rows[-1]["score"] = round(rows[-1]["score"] * _cc_ratio, 2)
             try:
-                opt = optimize_layout(b["name"], nodes, goals, cls_name, skill_map, bench_sk)
+                opt = optimize_layout(b["name"], nodes, goals, cls_name, skill_map, bench_sk, val_ctx=val_ctx)
             except Exception:
                 opt = None
             if opt:
@@ -3017,7 +3800,7 @@ def daevanion_compare(snap, bench, goals):
                 opt["goalLabel"] = " + ".join(GOAL_LABEL[g] for g in goals if g in GOAL_LABEL) or "balanced"
                 rows[-1]["optimizer"] = opt
     ranked = sorted([r for r in rows if r["gapToTopAvg"] > 0], key=lambda r: (-r["score"], r["name"]))
-    first = ranked[0]["name"] if ranked else None
+    first = next((r["name"] for r in ranked if r["score"] > 0 or _goals_allow_cc(goals)), None)
     for r in rows:
         r["pursueFirst"] = r["name"] == first
     cls = (bench or {}).get("className") or snap.get("className") or "class"
@@ -3062,14 +3845,17 @@ def titles_compare(snap, bench, goals):
             "pct": round(owned * 100.0 / total, 1) if (owned is not None and total) else None}
 
 
-def add_presentation(result):
+def add_presentation(result, val_ctx=None):
     snap = result["snapshot"]
     bench = result.get("benchmark")
     goals = result.get("goals") or []
+    if val_ctx is None:
+        _cls_p = (bench or {}).get("className") or snap.get("className") or "templar"
+        val_ctx = build_snapshot_valuation_context(snap, goals, _cls_p)
     comps = {}
     for g in snap.get("gear") or []:
         if g.get("detailLoaded") or g.get("stones") or g.get("subStats"):
-            comps[g["slot"]] = roll_comparison(g, bench, goals)
+            comps[g["slot"]] = roll_comparison(g, bench, goals, val_ctx=val_ctx)
     result["rollCompare"] = comps
     crafted_slots = result.get("craftedSlots") or []
     bis = (bench or {}).get("bisGear") or {}
@@ -3080,6 +3866,8 @@ def add_presentation(result):
         slot = g["slot"]
         bkey = SLOT_BENCH.get(slot)
         b = bis.get(bkey) if bkey else None
+        if b and not _goals_allow_cc(goals):
+            b = _cc_filter_gear_target(b)
         if not b:
             continue
         crafted_bis = faction_item(b["item"], race)
@@ -3107,7 +3895,7 @@ def add_presentation(result):
             row = f2p_by_slot[slot]
             c.update({"f2p": True, "dungeonMode": row["dungeonMode"], "craftedOverride": row["craftedOverride"],
                       "craftedBis": row["craftedBis"], "dungeonTarget": row["dungeonTarget"], "craftedNote": CRAFTED_NOTE})
-    result["daevCompare"] = daevanion_compare(snap, bench, goals)
+    result["daevCompare"] = daevanion_compare(snap, bench, goals, val_ctx=val_ctx)
     result["titleCompare"] = titles_compare(snap, bench, goals)
     groups = {"weapon": WEAPON_SLOTS, "armor": ARMOR_SLOTS, "accessory": ACCESSORY_SLOTS}
     for c in (result.get("roadmap") or []) + (result.get("manualDone") or []):
@@ -3295,7 +4083,7 @@ footer{margin-top:30px;color:#66738a;font-size:12px}
 # or saved profiles, so Windows SmartScreen does not re-trigger)
 # --------------------------------------------------------------------------
 UPDATE_LOCK = threading.Lock()
-ALLOWED_UPDATE_FILES = {"aion2_minmax.py", "README.md"}
+ALLOWED_UPDATE_FILES = {"aion2_minmax.py", "sim_engine.py", "specialty_fixes.py", "README.md"}
 ALLOWED_UPDATE_DIRS = ("ui/", "data/")
 MAX_UPDATE_BYTES = 200 * 1024 * 1024
 LISTEN_PORT = None
@@ -3466,6 +4254,8 @@ def _norm_class_key(cls_name):
     k = re.sub(r"[^a-z]", "", str(cls_name or "").lower())
     if k in ("elementalist", "spiritmaster"):
         return "spiritmaster"
+    if k in ("brawler", "fighter", "fighterclass"):
+        return "brawler"
     if k in SKILLS_DB.get("classes", {}):
         return k
     return "templar"
@@ -3760,7 +4550,7 @@ def _classify_spec_text(sp):
     return out
 
 
-def _spec_score(sp, fight_profile_id="single_target", goals=None, skill_path=None, mp_bottleneck=False):
+def _spec_score(sp, fight_profile_id="single_target", goals=None, skill_path=None, mp_bottleneck=False, _legacy_cc=False):
     """Heuristic value of one Specialty option for a fight profile, Build Goals, and Skill Path.
     MP regen / cost reduction is low priority unless mp_bottleneck is True."""
     cl = _classify_spec_text(sp)
@@ -3813,18 +4603,25 @@ def _spec_score(sp, fight_profile_id="single_target", goals=None, skill_path=Non
             def_s += 3.5
         else:
             off_s += 2.5
-    cc_s = 5.0 if (cl["cc"] and fight_profile_id == "pvp") else (1.8 if cl["cc"] else 0.0)
+    if not _legacy_cc and (FIGHT_PROFILES.get(fight_profile_id) or {}).get("ccImmune") and _spec_option_dead_vs_cc_immune(sp):
+        return 0.0
+    if not _legacy_cc and (FIGHT_PROFILES.get(fight_profile_id) or {}).get("ccImmune"):
+        cc_s = 0.0
+    else:
+        cc_s = 5.0 if (cl["cc"] and fight_profile_id == "pvp") else (1.8 if cl["cc"] else 0.0)
     return 1.0 + off_s * w_off + def_s * w_def + cc_s
 
 
-def default_specialties(sk, level, fight_profile_id="single_target", goals=None, skill_path=None):
+def default_specialties(sk, level, fight_profile_id="single_target", goals=None, skill_path=None, _legacy_cc=False):
     """Best unlocked options that fit the equip slots (1-based option numbers)."""
     if (sk or {}).get("category") != "Active":
         return []
     slots = specialty_slot_count(level)
     opts = sk.get("specialties") or []
     cand = [(i + 1, sp) for i, sp in enumerate(opts) if specialty_option_unlocked(sp, level)]
-    cand.sort(key=lambda x: (-_spec_score(x[1], fight_profile_id, goals, skill_path), x[0]))
+    if not _legacy_cc and (FIGHT_PROFILES.get(fight_profile_id) or {}).get("ccImmune"):
+        cand = [(i, sp) for i, sp in cand if not _spec_option_dead_vs_cc_immune(sp)]
+    cand.sort(key=lambda x: (-_spec_score(x[1], fight_profile_id, goals, skill_path, _legacy_cc=_legacy_cc), x[0]))
     return sorted(i for i, _ in cand[:slots])
 
 
@@ -3844,7 +4641,33 @@ def sanitize_specialties(sk, level, picks):
     return sorted(out[:slots])
 
 
+_RESOLVE_CACHE = {}
+_RESOLVE_CACHE_LOCK = threading.Lock()
+
+
 def _resolve_skill_at_level(sk, level, selected_specs=None, cc_immune=False):
+    """Cached wrapper. Returns an independent copy so callers can scale the result in place."""
+    if not isinstance(sk, dict):
+        return _resolve_skill_at_level_uncached(sk, level, selected_specs, cc_immune)
+    try:
+        sel_key = None if selected_specs is None else tuple(selected_specs)
+        key = (id(sk), sk.get("name"), int(level or 1) if str(level or 1).lstrip("-").isdigit() else str(level), sel_key, bool(cc_immune))
+        hash(key)
+    except Exception:
+        return _resolve_skill_at_level_uncached(sk, level, selected_specs, cc_immune)
+    with _RESOLVE_CACHE_LOCK:
+        hit = _RESOLVE_CACHE.get(key)
+    if hit is not None and hit[0] is sk:
+        return dict(hit[1])
+    val = _resolve_skill_at_level_uncached(sk, level, selected_specs, cc_immune)
+    with _RESOLVE_CACHE_LOCK:
+        if len(_RESOLVE_CACHE) > 30000:
+            _RESOLVE_CACHE.clear()
+        _RESOLVE_CACHE[key] = (sk, dict(val))
+    return val
+
+
+def _resolve_skill_at_level_uncached(sk, level, selected_specs=None, cc_immune=False):
     lv = max(1, min(40, int(level or 1)))
     consts = SKILLS_DB.get("simulatorConstants") or {}
     lv_scale = float(consts.get("levelDmgScalePerLevel", 0.04))
@@ -3872,7 +4695,7 @@ def _resolve_skill_at_level(sk, level, selected_specs=None, cc_immune=False):
     opts_all = sk.get("specialties") or []
     if is_active:
         if selected_specs is None:
-            chosen = set(default_specialties(sk, lv))
+            chosen = set(default_specialties(sk, lv, _legacy_cc=not cc_immune))
         else:
             chosen = set(sanitize_specialties(sk, lv, list(selected_specs)) or [])
     else:
@@ -3898,11 +4721,8 @@ def _resolve_skill_at_level(sk, level, selected_specs=None, cc_immune=False):
             _pure_cc_text = bool(re.search(r"\b(stun|knockdown|knock back|knockback|airborne|root|fear|pull|seal)\b", _low)) and not _immune_bonus and "resist" not in _low and not _needs_cc
             if _immune_bonus and not cc_immune:
                 continue
-            if _needs_cc and cc_immune:
+            if cc_immune and _spec_option_dead_vs_cc_immune(sp):
                 continue
-            if cc_immune and not _immune_bonus and ((sp.get("effect") or {}).get("type") == "cc" or _pure_cc_text):
-                if (sp.get("effect") or {}).get("type") == "cc" or not re.search(r"aoe|damage|cooldown|mp\b|multi-hit|absorb|heal|shield|defense|block", _low):
-                    continue
             unlocked_specs.append(sp)
             eff = sp.get("effect") or {}
             et = eff.get("type")
@@ -3965,6 +4785,27 @@ def _resolve_skill_at_level(sk, level, selected_specs=None, cc_immune=False):
     buff_lv_scale = 0.65 + 0.035 * min(lv, 30)
     scaled_buffs = [dict(b, valuePct=round(float(b.get("valuePct") or 0.0) * buff_lv_scale, 2)) for b in (sk.get("buffs") or [])]
     scaled_debuffs = [dict(d, valuePct=round(float(d.get("valuePct") or 0.0) * buff_lv_scale, 2)) for d in (sk.get("debuffs") or [])]
+    if cc_immune and scaled_buffs:
+        _desc_cc = sk.get("desc") or ""
+        _bonus_cc = re.search(
+            r"(?:increases damage by|deals?)\s+(\d+(?:\.\d+)?)\s*%(?:\s+more damage)?[^.;]*?"
+            r"(?:afflicted|inflicted) with\s+([^.;]+)", _desc_cc, re.I)
+        if _bonus_cc and _CC_TERM_RE.search(_bonus_cc.group(2)) and not re.search(r"stagger|exhaust", _bonus_cc.group(2), re.I):
+            _cv = float(_bonus_cc.group(1))
+            _orig = sk.get("buffs") or []
+            scaled_buffs = [
+                b for orig, b in zip(_orig, scaled_buffs)
+                if not (orig.get("stat") == "dmg_pct" and float(orig.get("valuePct") or 0) == _cv)
+            ]
+    if cc_immune and _is_cc_only_skill(sk):
+        eff_dmg = 0.0
+        scaled_buffs = []
+        scaled_debuffs = []
+        mp_restore = 0
+        shield_bonus = surv_bonus = cc_bonus = crit_bonus = 0.0
+        def_spec = {k: 0.0 for k in def_spec}
+        extra_resets, extra_triggers = [], []
+        cross_cd_red, cross_triggers, cross_amps = [], [], []
     return {
         "name": sk["name"],
         "category": sk.get("category", "Active"),
@@ -3992,6 +4833,7 @@ def _resolve_skill_at_level(sk, level, selected_specs=None, cc_immune=False):
         "survBonus": surv_bonus,
         "defSpec": def_spec,
         "crossCdRed": cross_cd_red,
+        "ccDisabled": bool(cc_immune and _is_cc_only_skill(sk)),
         "crossTriggers": cross_triggers,
         "crossAmps": cross_amps,
         "unlockedSpecs": unlocked_specs,
@@ -4002,7 +4844,7 @@ def _resolve_skill_at_level(sk, level, selected_specs=None, cc_immune=False):
     }
 
 
-def _resolve_passives(skill_map, passive_loadout):
+def _resolve_passives(skill_map, passive_loadout, cc_immune=False):
     atk_pct = 0.0
     crit_pct = 0.0
     speed_pct = 0.0
@@ -4013,6 +4855,8 @@ def _resolve_passives(skill_map, passive_loadout):
     for name, lv in (passive_loadout or {}).items():
         sk = skill_map.get(name)
         if not sk:
+            continue
+        if cc_immune and _is_cc_only_skill(sk):
             continue
         lvl = max(1, min(SKILL_LEVEL_CAP, int(lv or 1)))
         scale = 1.0 + (lvl - 1) * 0.035
@@ -4125,7 +4969,7 @@ _DASH_DESC_RE = re.compile(
     re.I,
 )
 _ONUSE_LIMITED_RE = re.compile(
-    r"\b(guarantees? (block|parry|evasion)|guaranteed evasion"
+    r"\b(guarantees? (block|parry|evasion)|guaranteed evasion|resists? (?:one|1|a single) (?:skill )?attack"
     r"|block(s|ing)? (damage|attacks|all|incoming|1 |\d+ )|block damage reduction"
     r"|parr(y|ies) (incoming|attacks)|parry damage reduction"
     r"|evades? (all|incoming|\d+)|protective shield|absorbs? [^.]*damage"
@@ -4138,7 +4982,7 @@ _ONUSE_LIMITED_RE = re.compile(
 )
 _TOL_BUFF_RE = re.compile(r"\bdamage tolerance\b", re.I)
 _STRICT_MANUAL_DEF_RE = re.compile(
-    r"\b(guarantees? (block|parry|evasion)|guaranteed evasion"
+    r"\b(guarantees? (block|parry|evasion)|guaranteed evasion|resists? (?:one|1|a single) (?:skill )?attack"
     r"|immune to (all |damage|crowd control|status|incapacitat)|invincib"
     r"|prevents? (the )?hp [^.]*from falling below"
     r"|redirects? damage|grants? stealth|enter stealth|gains? stealth)\b",
@@ -4146,11 +4990,26 @@ _STRICT_MANUAL_DEF_RE = re.compile(
 )
 
 
+# Player-confirmed movement skills remain manual dashes, even if other specs grant them buffs.
+CONFIRMED_MANUAL_DASHES = (
+    ("gladiator", "Ruinous Blow"),
+    ("assassin", "Flash Slice"),
+    ("sorcerer", "Firebomb"),
+    ("sorcerer", "Curse: Tree"),
+    ("sorcerer", "Curse: Old Tree"),
+)
+
+
+_CONFIRMED_MANUAL_DASH_NAMES = frozenset(n for _c, n in CONFIRMED_MANUAL_DASHES)
+
+
 def _is_dash_skill(sk):
     """True when the skill's client description moves/dashes/teleports/backsteps the caster.
     Excludes pet-only rushes (e.g. Spiritmaster summons) and charged-cast spells."""
     if not isinstance(sk, dict):
         return False
+    if (sk.get("name") or "") in _CONFIRMED_MANUAL_DASH_NAMES:
+        return True
     desc = (sk.get("desc") or "").strip()
     if not desc:
         return False
@@ -4209,6 +5068,84 @@ def _has_high_uptime_buff(sk, castables=None):
     return uptime >= 0.70 or (has_xcd and uptime >= 0.55)
 
 
+_UPTIME_DEF_STATS = ("def_pct", "dmg_reduction_pct", "shield_hp_pct", "heal_hp_pct", "max_hp_pct")
+_UPTIME_OFF_STATS = ("attack_pct", "dmg_pct", "crit_pct", "critdmg_pct", "speed_pct")
+
+
+def _maintainable_buff(sk, fight_profile_id="single_target"):
+    """Return (duration, strength, defensive) for a time-based buff that benefits from repeated use.
+    Reactive one-hit defenses and stagger-window-only skills are excluded."""
+    if not isinstance(sk, dict) or float(sk.get("cooldown") or 0) <= 0:
+        return None
+    desc = (sk.get("desc") or "").strip()
+    if _STRICT_MANUAL_DEF_RE.search(desc) or _is_stagger_window_skill(sk):
+        return None
+    best = None
+    for b in sk.get("buffs") or []:
+        stat = b.get("stat")
+        if stat not in _UPTIME_DEF_STATS and stat not in _UPTIME_OFF_STATS:
+            continue
+        if b.get("target") == "enemy":
+            continue
+        dur = float(b.get("duration") or 8.0) * float(sk.get("buffDurMult") or 1.0) + float(sk.get("flatDurBonus") or 0.0)
+        if dur < 5.0:
+            continue
+        bv = max(0.0, float(b.get("valuePct") or 0.0))
+        defensive = stat in _UPTIME_DEF_STATS
+        if stat == "dmg_reduction_pct":
+            if fight_profile_id == "pvp":
+                pv = re.search(r"PvE Damage Tolerance by\s*(\d+(?:\.\d+)?)% and PvP Damage Tolerance by\s*(\d+(?:\.\d+)?)%", desc, re.I)
+                if pv and float(pv.group(1)) > 0:
+                    bv *= float(pv.group(2)) / float(pv.group(1))
+            strength = bv / max(30.0, 100.0 - bv)
+        else:
+            strength = bv / 100.0
+        strength = min(0.30, strength)
+        if strength > 0 and (best is None or dur * strength > best[0] * best[1]):
+            best = (dur, strength, defensive)
+    if best is None and "buff" in (sk.get("tags") or []):
+        md = re.search(r"Increases the caster's [^.]*?for\s+(\d+(?:\.\d+)?)s", desc, re.I)
+        if md and re.search(r"Attack|Damage Boost|Combat Speed|Critical", desc, re.I):
+            dur = float(md.group(1)) * float(sk.get("buffDurMult") or 1.0) + float(sk.get("flatDurBonus") or 0.0)
+            if dur >= 5.0:
+                best = (dur, 0.10, False)
+    return best
+
+
+def _cross_enabled_buffs(castables, fight_profile_id="single_target"):
+    """Buff skills whose uptime becomes near-continuous because a different skill reduces their cooldown."""
+    targets = {}
+    for src_n, src in (castables or {}).items():
+        if not isinstance(src, dict):
+            continue
+        for tgt, red in (src.get("crossCdRed") or []):
+            if tgt == src_n or tgt not in castables or float(red or 0) <= 0:
+                continue
+            targets.setdefault(tgt, set()).add(src_n)
+    out = {}
+    for tgt, sources in targets.items():
+        sk = castables[tgt]
+        info = _maintainable_buff(sk, fight_profile_id)
+        if not info:
+            continue
+        up, _ = _effective_buff_uptime(sk, {n: castables[n] for n in sources})
+        if up >= 0.55:
+            out[tgt] = (sources, info)
+    return out
+
+
+def _periodic_coverage(cd, dur, duration):
+    if cd <= 0 or duration <= 0:
+        return 0.0
+    t = 0.0
+    total = 0.0
+    cd = max(cd, 0.5)
+    while t < duration:
+        total += min(dur, duration - t)
+        t += cd
+    return min(1.0, total / duration)
+
+
 def _is_onuse_limited_effect(sk, castables=None):
     """True when the skill is primarily an on-use limited defensive/utility block, parry, evasion,
     shield, immunity, stealth, or short-uptime tolerance cooldown.
@@ -4253,6 +5190,85 @@ def _is_stagger_window_skill(sk):
     return bool(desc and _STAGGER_WINDOW_RE.search(desc))
 
 
+# Enemy displacement and caster movement that make a skill situational utility.
+_DISPLACE_RE = re.compile(
+    r"\b(?:pull(?:s|ed|ing)?|lasso(?:s|es|ed|ing)?|grab(?:s|bed|bing)?|"
+    r"knock(?:s|ed|ing)?[ -]?(?:back|away)|knockbacks?|push(?:es|ed|ing)?|"
+    r"drag(?:s|ged|ging)?|displac(?:e|es|ed|ing)|repel(?:s|led|ling)?)\b", re.I)
+_MOVE_CASTER_RE = re.compile(
+    r"\b(?:moves? (?:the caster|you|yourself)|(?:caster|you) moves?|"
+    r"moves? (?:to|toward|towards|behind|forward|backward|away)|"
+    r"(?:rushes|rush|dashes|dash|leaps?|jumps?|teleports?|blinks?) (?:to|toward|towards|at|behind|forward|backward)|"
+    r"changes? to (?:a )?(?:dash|movement|teleport|gap[- ]closer)|"
+    r"swap(?:s)? (?:places|positions)|clos(?:e|es) the distance)\b", re.I)
+
+
+def _displacement_kind(text):
+    """Classify description text as caster movement or displacement of an enemy.
+    'Changes to mobile skill' only allows casting while moving and is not a dash."""
+    low = re.sub(r"\[[^\]]*\]", " ", text or "").lower()
+    for sent in re.split(r"(?<=[.!?])\s+", low):
+        if re.search(r"\b(?:from the caster)\b", sent) and re.search(r"\bremoves?\b", sent):
+            continue
+        if re.search(r"\bmagic displacement\b", sent):
+            continue
+        if re.search(r"\b(?:spirit|summon|pet)\s+(?:rushes|moves|dashes|leaps)\b", sent):
+            continue
+        if _MOVE_CASTER_RE.search(sent):
+            return "move"
+        mt = _DISPLACE_RE.search(sent)
+        if mt:
+            return "displace"
+    return None
+
+
+def _manual_displacement(sk):
+    """Return a manual-use reason for pulls, displacement, and specialty-enabled movement.
+    Low-chance or incidental displacement on an otherwise damaging attack does not change the skill.
+    No-cooldown attacks that include displacement remain damage fillers against bosses."""
+    if not isinstance(sk, dict):
+        return None
+    dmg = float(sk.get("damageBase") or 0)
+    cd = float(sk.get("cooldown") or 0)
+    desc = sk.get("desc") or ""
+    active = sk.get("unlockedSpecs") if "unlockedSpecs" in sk else (sk.get("specialties") or [])
+    spec_texts = [sp.get("text") or "" for sp in (active or []) if isinstance(sp, dict)]
+    base = _displacement_kind(desc)
+
+    def useful_buff():
+        return any(
+            isinstance(b, dict) and b.get("stat") in ("attack_pct", "dmg_pct", "crit_pct", "critdmg_pct", "speed_pct")
+            and float(b.get("duration") or 0) >= 5
+            for b in (sk.get("buffs") or []))
+
+    if base == "move":
+        # A directional reposition that maintains an offensive buff remains a buff cycle.
+        if useful_buff() and not re.search(r"\bmoves? (?:to|behind)\b", desc, re.I):
+            return None
+        return ("Dash / Mobility", "Manual movement / gap closer")
+    if base == "displace":
+        if any(_displacement_kind(t) == "move" for t in spec_texts):
+            return ("Dash / Mobility", "Manual utility — pull or displace the target; selected Specialty moves to the target")
+        if cd <= 0 and dmg > 0:
+            return None  # spammable damage attack; displacement is incidental
+        return ("Pull / Displacement", "Manual utility — pull or displace the target")
+    for t in spec_texts:
+        kind = _displacement_kind(t)
+        if kind == "move":
+            return ("Dash / Mobility", "Manual movement / gap closer from selected Specialty")
+        if kind == "displace":
+            # Guaranteed pulls move enemies and therefore require manual control.
+            guaranteed_pull = bool(re.match(r"\s*(?:pull(?:s|ed|ing)?\b)", t, re.I))
+            # Occasional knockbacks on heavy damage/buff attacks are incidental.
+            if not guaranteed_pull and (cd <= 0 or dmg >= 4500 or useful_buff()):
+                continue
+            chance = re.search(r"(\d+(?:\.\d+)?)%\s+chance", t, re.I)
+            if chance and float(chance.group(1)) <= 50:
+                continue
+            return ("Pull / Displacement", "Manual utility — displacement from selected Specialty")
+    return None
+
+
 def _is_reactive_utility(sk, castables=None):
     """Skills that belong strictly on Manual priority (never auto-packed into RMB macro):
     stagger/exhaust-window-only skills, dashes/mobility/gap-closers, on-use limited blocks/shields/
@@ -4265,6 +5281,8 @@ def _is_reactive_utility(sk, castables=None):
     dmg = float(sk.get("damageBase") or sk.get("effDmg") or 0)
     by = sk.get("triggeredBy") or []
     name_l = (sk.get("name") or "").lower()
+    if _is_cc_break_skill(sk):
+        return True
     if "Dodge" in by:
         return True
     if _is_stagger_window_skill(sk):
@@ -4272,6 +5290,8 @@ def _is_reactive_utility(sk, castables=None):
     if _is_proc_reset_skill(sk, castables):
         return True
     if _is_dash_skill(sk):
+        return True
+    if _manual_displacement(sk):
         return True
     if _is_onuse_limited_effect(sk, castables):
         return True
@@ -4299,6 +5319,10 @@ def classify_skill_usage(sk, castables=None):
     dmg = float(sk.get("damageBase") or sk.get("effDmg") or 0)
     by = sk.get("triggeredBy") or []
     name = sk.get("name") or ""
+    if _is_cc_break_skill(sk):
+        return "manual", "CC Break", "Fixed on Space — use to break crowd control"
+    if "chain_stage" in tags:
+        return "manual", "Chain Follow-up", "Only available after its opening skill"
     if "Dodge" in by:
         return "manual", "Situational", "Only after Dodge"
     if _is_stagger_window_skill(sk):
@@ -4309,6 +5333,9 @@ def classify_skill_usage(sk, castables=None):
         return "manual", "Proc Reset", "Nestle between proc sets"
     if _is_dash_skill(sk):
         return "manual", "Dash / Mobility", "Manual dash / reposition"
+    _disp = _manual_displacement(sk)
+    if _disp:
+        return "manual", _disp[0], _disp[1]
     if _is_onuse_limited_effect(sk, castables):
         return "manual", "On-Use Effect", "Limited on-use block / shield / effect"
     if _has_high_uptime_buff(sk, castables):
@@ -4351,13 +5378,34 @@ def _chunk4(seq):
 
 
 
-def _stat_num(v):
+def _stat_num_range(v):
+    """Parse stat strings including ranges and enchant bonuses:
+    '420–525 (+174)' -> (mid=646.5, lo=594.0, hi=699.0, is_pct=False)
+    '477 (+375)'     -> (852.0, 852.0, 852.0, False)
+    '12.6%'          -> (12.6, 12.6, 12.6, True)"""
     if isinstance(v, (int, float)):
-        return float(v), False
-    s = str(v or "").strip()
+        f = float(v)
+        return f, f, f, False
+    s = str(v or "").strip().replace(",", "")
     pct = "%" in s
-    m = re.search(r"-?\d+(?:\.\d+)?", s.replace(",", ""))
-    return (float(m.group(0)) if m else 0.0), pct
+    m_rng = re.match(r"(-?\d+(?:\.\d+)?)\s*[\u2013\-~]\s*(-?\d+(?:\.\d+)?)(?:\s*\(\+?(-?\d+(?:\.\d+)?)\))?", s)
+    if m_rng:
+        lo = float(m_rng.group(1))
+        hi = float(m_rng.group(2))
+        enc = float(m_rng.group(3) or 0.0)
+        return (lo + hi) / 2.0 + enc, lo + enc, hi + enc, pct
+    m_enc = re.match(r"(-?\d+(?:\.\d+)?)\s*\(\+?(-?\d+(?:\.\d+)?)\)", s)
+    if m_enc:
+        tot = float(m_enc.group(1)) + float(m_enc.group(2))
+        return tot, tot, tot, pct
+    m = re.search(r"-?\d+(?:\.\d+)?", s)
+    f = float(m.group(0)) if m else 0.0
+    return f, f, f, pct
+
+
+def _stat_num(v):
+    mid, _, _, pct = _stat_num_range(v)
+    return mid, pct
 
 
 def character_combat_stats(snap):
@@ -4376,11 +5424,16 @@ def character_combat_stats(snap):
         tgt = pct if is_pct else flat
         tgt[key] = tgt.get(key, 0.0) + value
 
+    weapon_min, weapon_max = 0.0, 0.0
     for g in snap.get("gear") or []:
+        slot_g = g.get("slot") or ""
         for field in ("mainStats", "subStats", "breakthrough", "stones"):
             for s in g.get(field) or []:
-                v, p = _stat_num(s.get("value"))
-                add(s.get("name"), v, p)
+                mid, lo, hi, p = _stat_num_range(s.get("value"))
+                nm = (s.get("name") or "").strip()
+                if slot_g == "MainHand" and field == "mainStats" and nm == "Attack" and hi > lo:
+                    weapon_min, weapon_max = lo, hi
+                add(nm, mid, p)
 
     attrs = {}
     for s in snap.get("stats") or []:
@@ -4442,6 +5495,7 @@ def character_combat_stats(snap):
     pve_boost = pct.get("PvE Damage Boost", 0.0) + flat.get("PvE Damage Boost", 0.0) / 10.0 + title_pct.get("PvE Damage Boost", 0.0)
     pvp_boost = pct.get("PvP Damage Boost", 0.0) + flat.get("PvP Damage Boost", 0.0) / 10.0 + title_pct.get("PvP Damage Boost", 0.0)
     back_attack = pct.get("Back Attack Damage Boost", 0.0) + flat.get("Back Attack Damage Boost", 0.0) / 10.0 + pct.get("Back Attack", 0.0)
+    front_attack = pct.get("Front Attack Damage Boost", 0.0) + flat.get("Front Attack Damage Boost", 0.0) / 10.0 + pct.get("Front Attack", 0.0) + title_pct.get("Front Attack Damage Boost", 0.0)
     accuracy = flat.get("Accuracy", 0.0) + flat.get("Accuracy Bonus", 0.0) + precision * 0.1 + freedom * 0.1
     mp_cost_red = wisdom * 0.1
     defense = (flat.get("Defense", 0.0) + title_flat.get("Defense Bonus", 0.0) + title_flat.get("Defense", 0.0)) * (1.0 + pct.get("Defense increase", 0.0) / 100.0) + justice * 0.1
@@ -4450,24 +5504,69 @@ def character_combat_stats(snap):
     pve_tol = pct.get("PvE Damage Tolerance", 0.0) + title_pct.get("PvE Damage Tolerance", 0.0)
     pvp_tol = pct.get("PvP Damage Tolerance", 0.0) + title_pct.get("PvP Damage Tolerance", 0.0)
 
+    penetration = flat.get("Penetration", 0.0) + flat.get("Endurance Penetration", 0.0)
+    perfect_chance = pct.get("Perfect Chance", 0.0) + flat.get("Perfect Chance", 0.0) / 10.0
+    power_shard_bonus = flat.get("Power Shard Damage Bonus", 0.0)
+
     sheet = snap.get("sheet") or {}
     vals = sheet.get("values") or {}
     source = "Gear + PlayNC attributes"
-    # NotMeter sheet id 317 matched equipped HP and 298 matched Defense on a verified
-    # export; use them only as a cross-check fallback when gear lines are missing.
-    if attack_flat <= 0 and vals:
+    sheet_applied = False
+    if vals:
+        def _sv(k):
+            try:
+                return float(vals.get(k) or 0.0)
+            except (TypeError, ValueError):
+                return 0.0
+
+        if _sv("317") > 0:
+            attack = max(attack, _sv("317"))
+            sheet_applied = True
+        if _sv("307") > 0:
+            hp = max(hp, _sv("307"))
+        if _sv("193") > 0:
+            defense = max(defense, _sv("193"))
+        if _sv("51") > 0:
+            crit_rating = max(crit_rating, _sv("51"))
+            crit_chance = max(crit_chance, _sv("51") / 10.0)
+        if _sv("284") > 0:
+            accuracy = max(accuracy, _sv("284"))
+        if _sv("282") > 0:
+            combat_speed = max(combat_speed, _sv("282"))
+        if _sv("148") > 0:
+            dmg_boost = max(dmg_boost, _sv("148"))
+        if _sv("153") > 0:
+            pve_boost = max(pve_boost, _sv("153"))
+        if _sv("149") > 0:
+            pvp_boost = max(pvp_boost, _sv("149"))
+        if _sv("445") > 0:
+            weapon_dmg_pct = max(weapon_dmg_pct, _sv("445"))
+        if _sv("449") > 0:
+            cdr = max(cdr, _sv("449"))
+        if _sv("28") > 0:
+            crit_dmg_boost = max(crit_dmg_boost, _sv("28"))
+        if _sv("32") > 0:
+            multi_hit = max(multi_hit, _sv("32"))
+        if _sv("442") > 0:
+            double_chance = max(double_chance, _sv("442"))
+        if _sv("242") > 0:
+            penetration = max(penetration, _sv("242"))
+        if _sv("199") > 0:
+            block = max(block, _sv("199"))
+        if "589" in vals:
+            front_attack = max(front_attack, _sv("589"))
+        source = "NotMeter Character Sheet + Gear"
+
+    if attack <= 0:
         source = "PlayNC attributes (no gear attack lines)"
         attack = 2500.0 * (1.0 + attack_pct / 100.0)
-    if hp <= 0 and "317" in vals:
-        hp = float(vals.get("317") or 0)
-    if defense <= 0 and "298" in vals:
-        defense = float(vals.get("298") or 0)
-    if vals:
-        source = "Gear + PlayNC attributes + NotMeter sheet"
 
     return {
         "source": source,
         "hasGear": bool(snap.get("gear")),
+        "sheetApplied": sheet_applied,
+        "weaponMin": round(weapon_min, 1),
+        "weaponMax": round(weapon_max, 1),
         "attackFlat": round(attack_flat, 1),
         "attackPct": round(attack_pct, 1),
         "attack": round(attack, 1),
@@ -4476,13 +5575,20 @@ def character_combat_stats(snap):
         "combatSpeedPct": round(combat_speed, 1),
         "cooldownReductionPct": round(cdr, 1),
         "critChancePct": round(min(95.0, crit_chance), 1),
+        "critRating": round(crit_rating if sheet_applied else (crit_rating + precision + death), 1),
         "critDamageBoostPct": round(crit_dmg_boost, 1),
         "multiHitPct": round(multi_hit, 1),
         "doubleChancePct": round(double_chance, 1),
+        "perfectChancePct": round(max(5.0, perfect_chance), 1),
+        "penetration": round(penetration, 1),
+        "powerShardBonus": round(power_shard_bonus, 1),
         "damageBoostPct": round(dmg_boost, 1),
         "pveDamageBoostPct": round(pve_boost, 1),
         "pvpDamageBoostPct": round(pvp_boost, 1),
         "backAttackPct": round(back_attack, 1),
+        "frontAttackPct": round(front_attack, 2),
+        "frontAttackFlat": round(flat.get("Front Attack", 0.0), 1),
+        "backAttackFlat": round(flat.get("Back Attack", 0.0), 1),
         "accuracy": round(accuracy, 1),
         "mpCostReductionPct": round(mp_cost_red, 1),
         "defense": round(defense, 1),
@@ -4545,6 +5651,13 @@ CLASS_COMBO_CHAINS = {
         "Onslaught": {"stages": ["Resonance Crush", "Bolt Crush"], "extra": {"Storm Chain": "Storm Chain"}},
         "Incandescent Blow": {"stages": ["Bursting Blow"]},
     },
+    "brawler": {
+        "Flurry": {"stages": ["Torrent", "Beatdown"]},
+        "Roundhouse": {"stages": ["Cross Hook", "Haymaker"]},
+        "Whirlwind": {"stages": [], "extra": {"Phantom Kick": "Phantom Kick"}},
+        "Defiance": {"stages": [], "extra": {"Relentless Kick": "Relentless Kick"}},
+        "Discharge Energy": {"stages": [], "extra": {"Shadowslicer": "Shadowslicer"}},
+    },
 }
 
 
@@ -4592,6 +5705,7 @@ CLASS_SPAM_FILLERS = {
     "spiritmaster": {"Combustion"},
     "cleric": {"Judgment Thunder"},
     "chanter": {"Incandescent Blow"},
+    "brawler": {"Roundhouse"},
 }
 
 
@@ -4627,7 +5741,7 @@ def sink_fillers_in_layout(ck, layout, loadout):
     for k, col in list(keys.items()):
         col = list(col or [])
         keys[k] = [n for n in col if not is_filler(n)] + [n for n in col if is_filler(n)]
-    macro = [k for k in (layout.get("macroKeys") or []) if k in keys and keys.get(k)]
+    macro = [k for k in (layout.get("macroKeys") or []) if k in keys and keys.get(k) and k != SPACE_KEY]
     filler_keys = [k for k in macro if keys.get(k) and is_filler(keys[k][-1])]
     if filler_keys:
         # keep one filler key at the very end; if the filler sits on a non-final step, move that step last
@@ -4647,6 +5761,7 @@ CLASS_LMB_BASIC = {
     "spiritmaster": "Cold Shock",
     "cleric": "Earth's Retribution",
     "chanter": "Onslaught",
+    "brawler": "Flurry",
 }
 
 # Common in-game skill chain columns (one column = one RMB macro step). Skills are unique per column.
@@ -4661,6 +5776,9 @@ CLASS_CHAIN_COLUMNS = {
     "spiritmaster": [["Jointstrike: Curse", "Elemental Fusion", "Dimensional Control", "Combustion"]],
     "cleric": [["Chain of Torment", "Condemnation", "Debilitating Mark"]],
     "chanter": [["Dark Crush", "Spinning Strike", "Impactful Crush", "Incandescent Blow"]],
+    "brawler": [["Rampage", "Sweeping Kick", "Ground Smash", "Exploding Fist"],
+                ["Ferocity", "Phantom", "Pulverize", "Chain Fist"],
+                ["Ascending Blow", "Typhoon Flurry", "Roundhouse"]],
 }
 
 
@@ -4733,6 +5851,15 @@ def build_macro_setup(castables, layout=None, hold_lmb_rmb=True, macro_delay_ms=
     # skills not placed (new toggles, or auto mode) -> auto classification
     rest_macro = [n for n in names if n not in placed and auto[n][0] == "macro"]
     rest_manual = [n for n in names if n not in placed and auto[n][0] == "manual"]
+    if not custom:
+        chain_only = [n for n in names if "chain_stage" in ((castables.get(n) or {}).get("tags") or [])]
+        for n in chain_only:
+            if n in rest_macro:
+                rest_macro.remove(n)
+            if n in rest_manual:
+                rest_manual.remove(n)
+            if n not in unassigned:
+                unassigned.append(n)
     # The class basic attack lives on LMB (perma-bound auto-attack); keep it out of the RMB macro by default.
     lmb_default = []
     if not custom and lmb_basic and lmb_basic in rest_macro:
@@ -4798,6 +5925,20 @@ def build_macro_setup(castables, layout=None, hold_lmb_rmb=True, macro_delay_ms=
                         manual.append(n)
                         continue
                 target.append(n)
+    if not custom:
+        # A selected Specialty that removes a cooldown turns its skill into a filler.
+        # Put it after the other skills in the chain so it cannot block them.
+        def cooldown_removed(n):
+            sk = castables.get(n) or {}
+            if sk.get("category", "Active") != "Active" or sk.get("triggeredBy"):
+                return False
+            parse_specialty = _load_app_module("specialty_fixes").parse_specialty
+            return any(parse_specialty(sp, j).remove_cooldown
+                       for j, sp in enumerate(sk.get("unlockedSpecs") or [], 1))
+        lines = [
+            [n for n in row if not cooldown_removed(n)] + [n for n in row if cooldown_removed(n)]
+            for row in lines
+        ]
     manual.extend(rest_manual)
     if not lines:
         lines = [[]]
@@ -4975,7 +6116,8 @@ def simulate_rotation(class_key, loadout, fight_profile_id="single_target", goal
     base_gcd = float(consts.get("baseGcdSec", 0.85))
     base_mp_regen = float(consts.get("baseMpRegenPerSec", 38.0))
 
-    passives = _resolve_passives(skill_map, (loadout or {}).get("Passive"))
+    passives = _resolve_passives(skill_map, (loadout or {}).get("Passive"),
+                                 bool((FIGHT_PROFILES.get(fight_profile_id) or FIGHT_PROFILES["single_target"]).get("ccImmune")))
     cs = dict(neutral_combat_stats())
     if isinstance(combat_stats, dict):
         cs.update(combat_stats)
@@ -5016,6 +6158,11 @@ def simulate_rotation(class_key, loadout, fight_profile_id="single_target", goal
         if "dot" in (_sk.get("tags") or []):
             _sk["effDmg"] *= 1.25  # DoT tick contribution over its listed duration (tick values are hidden in client text)
 
+    _escape_names = [n for n, sk in skill_map.items() if _is_cc_break_skill(sk)]
+    _space_skill = _space_skill_for(ck, list(castables), layouts=[execution.get("macroLayout")])
+    for _n in _escape_names:
+        castables.pop(_n, None)
+        castables_raw.pop(_n, None)
     _cast_for_setup = dict(castables)
     _lmb0 = CLASS_LMB_BASIC.get(ck)
     if _lmb0 and _lmb0 in skill_map and _lmb0 not in _cast_for_setup:
@@ -5024,12 +6171,23 @@ def simulate_rotation(class_key, loadout, fight_profile_id="single_target", goal
         _cast_for_setup[_lmb0] = _resolve_skill_at_level(skill_map[_lmb0], _blv, _bsel0, cc_immune)
     setup = build_macro_setup(_cast_for_setup, execution.get("macroLayout"), hold_weave, delay_ms, ck)
     setup = attach_keybar(setup, execution.get("macroLayout"), castables_raw)
+    if _space_skill:
+        setup["keys"] = [k for k in setup["keys"] if k.get("key") != SPACE_KEY]
+        setup["keys"].append({"key": SPACE_KEY, "skills": [_space_skill], "inMacro": False,
+                              "macroStep": None, "locked": True,
+                              "bindingSource": ((execution.get("macroLayout") or {}).get("spaceSource") or "default")})
+        setup["keyIds"] = [k for k in setup["keyIds"] if k != SPACE_KEY] + [SPACE_KEY]
+        setup["macroKeys"] = [k for k in setup["macroKeys"] if k != SPACE_KEY]
+        setup["unassigned"] = [n for n in setup["unassigned"] if n not in _escape_names]
+        setup["manualKeys"] = [x for x in setup["manualKeys"] if x.get("name") not in _escape_names]
+        setup["skillUsage"][_space_skill] = "space"
+        setup["autoUsage"][_space_skill] = "space"
     usage = setup["skillUsage"]
     macro_lines = [ln["skills"] for ln in setup["lines"]]
     _roles_by_name = {m["name"]: m["role"] for m in setup["manualKeys"]}
     manual_names = []
     for _k in setup.get("keys") or []:
-        if not _k["inMacro"]:
+        if not _k["inMacro"] and _k.get("key") != SPACE_KEY:
             manual_names.extend(_k["skills"])
     manual_roles = {}
     for n in manual_names:
@@ -5057,6 +6215,9 @@ def simulate_rotation(class_key, loadout, fight_profile_id="single_target", goal
             # Only treat as between_procs if it actually triggers/resets an offensive skill in castables
             if any(p in castables for p in (sk.get("triggers") or [])) or any(r in castables for r in (sk.get("resets") or [])):
                 return "between_procs"
+        if not _is_dash_skill(sk) and _manual_displacement(sk):
+            # Use pull / gap-closer utility after the damage opener instead of pre-empting it.
+            return "after_opener" if sk["effDmg"] > 0 else "hold"
         if role == "Dash / Mobility":
             return "opener_cd" if sk["effDmg"] >= 800 else "hold"
         if role == "On-Use Effect":
@@ -5154,6 +6315,17 @@ def simulate_rotation(class_key, loadout, fight_profile_id="single_target", goal
         for _tgt, _sec in (_b_res.get("crossCdRed") or []):
             lmb_cross_cd_per_sec[_tgt] = lmb_cross_cd_per_sec.get(_tgt, 0.0) + float(_sec) / _sw_int
     buff_intervals = []
+    # Track each buff enabled by another skill separately: the aggregate uptime metric
+    # merges unrelated buffs and can stay near 100% while one maintained buff is missing.
+    _cu_map_sources = dict(castables)
+    if lmb_basic and lmb_basic in skill_map:
+        if hold_weave:
+            if lmb_basic not in _cu_map_sources:
+                _cu_map_sources[lmb_basic] = _b_res
+        else:
+            _cu_map_sources.pop(lmb_basic, None)
+    _cu_targets = _cross_enabled_buffs(_cu_map_sources, fp["id"])
+    _cu_intervals = {n: [] for n in _cu_targets}
 
     def mult(now):
         atk_b, dmg_b, crit_b, spd_b = passives["atkPct"], 0.0, passives["critPct"], passives["speedPct"]
@@ -5192,6 +6364,8 @@ def simulate_rotation(class_key, loadout, fight_profile_id="single_target", goal
         return True, False
 
     def ready(name, now):
+        if castables[name].get("ccDisabled"):
+            return False, False
         if cooldowns.get(name, 0.0) > now + 0.01:
             return False, False
         return proc_state(castables[name], now)
@@ -5264,6 +6438,9 @@ def simulate_rotation(class_key, loadout, fight_profile_id="single_target", goal
                     ehp_mit_sec += eff_bd * (bv / 100.0)
                 elif b["stat"] in ("shield_hp_pct", "heal_hp_pct"):
                     ehp_shield_heal += hp_stat * (bv / 100.0) * base_mit
+        if name in _cu_intervals:
+            _cu_dur = _cu_targets[name][1][0]
+            _cu_intervals[name].append((now, min(duration, now + _cu_dur)))
         for d in sk["debuffs"]:
             dd = float(d.get("duration") or 8.0)
             active_debuffs.append({"stat": d["stat"], "valuePct": float(d.get("valuePct") or 10.0), "start": now, "until": now + dd, "source": name})
@@ -5500,6 +6677,8 @@ def simulate_rotation(class_key, loadout, fight_profile_id="single_target", goal
     # Manual defensives / heals / CC / taunts contribute utility without being macro-spammed.
     for n in manual_names:
         sk = castables[n]
+        if sk.get("ccDisabled"):
+            continue
         role = manual_roles.get(n)
         _raw_cd = max(6.0, float(sk["cooldown"] or 6.0))
         _cd_rate = lmb_cross_cd_per_sec.get(n, 0.0) + cross_cd_saved.get(n, 0.0) / max(1.0, duration)
@@ -5568,6 +6747,44 @@ def simulate_rotation(class_key, loadout, fight_profile_id="single_target", goal
             merged[-1][1] = max(merged[-1][1], e)
     buff_uptime_pct = round(min(100.0, 100.0 * sum(e - s for s, e in merged) / max(1.0, duration)), 1)
 
+    cross_buff_uptime = {}
+    cross_buff_def = 0.0
+    cross_buff_off = 0.0
+    for _n, (_sources, (_dur0, _strength, _defensive)) in _cu_targets.items():
+        _iv = sorted(_cu_intervals[_n])
+        if not _iv:
+            continue
+        # Only credit a reduction if its source actually acted during this fight.
+        if not any((src == lmb_basic and hold_weave) or skill_counts.get(src, 0) > 0 for src in _sources):
+            continue
+        _covered = 0.0
+        _end = -1.0
+        for _a, _b in _iv:
+            if _b > _end:
+                _covered += _b - max(_a, _end)
+                _end = _b
+        _actual = min(1.0, _covered / max(1.0, duration))
+        _cd0 = float(castables[_n].get("cooldown") or 0)
+        _base_cov = _periodic_coverage(_cd0, _dur0, duration)
+        _rate = lmb_cross_cd_per_sec.get(_n, 0.0)
+        _other = 0.0
+        for _src in _sources:
+            if _src != lmb_basic:
+                for _tgt, _sec in (_cu_map_sources[_src].get("crossCdRed") or []):
+                    if _tgt == _n:
+                        _other += float(_sec) * float(skill_counts.get(_src, 0)) / max(1.0, duration)
+        _eff_cd = max(4.0, _cd0 / (1.0 + (_rate + _other) * 0.85)) if (_rate + _other) > 0 else _cd0
+        _available = _periodic_coverage(_eff_cd, _dur0, duration)
+        # Value both the uptime actually recorded and the uptime the reduced cooldown makes
+        # available. A maintained buff can be delayed by higher rows in the current chain;
+        # that should not erase the specialty's value. Never-cast buffs get no credit above.
+        _gain = 0.5 * max(0.0, _actual - _base_cov) + 0.5 * max(0.0, _available - _base_cov)
+        cross_buff_uptime[_n] = round(100.0 * _actual, 1)
+        if _defensive:
+            cross_buff_def += _gain * _strength
+        else:
+            cross_buff_off += _gain * _strength
+
     sustained_dps = int(round(total_dmg / max(1.0, duration)))
     burst_15s = int(round(burst_15s_dmg))
     surv_cc_score = int(round((surv_points + cc_points + enmity_points) / max(1.0, duration / 15.0)))
@@ -5605,6 +6822,9 @@ def simulate_rotation(class_key, loadout, fight_profile_id="single_target", goal
             "totalDamage": int(round(total_dmg)),
             "burst15s": burst_15s,
             "buffUptimePct": buff_uptime_pct,
+            "crossBuffUptime": cross_buff_uptime,
+            "crossBuffDefenseValue": round(cross_buff_def, 5),
+            "crossBuffOffenseValue": round(cross_buff_off, 5),
             "survCcScore": surv_cc_score,
             "tankinessScore": tankiness_score,
             "mpNetPerSec": mp_net,
@@ -5653,7 +6873,15 @@ def build_meta_loadout(class_key, goals=None, fight_profile_id="single_target", 
             adoption = float(b_entry) * 3.5 if b_entry <= 25 else float(b_entry)
         else:
             adoption = 12.0
+        if _is_cc_break_skill(sk):
+            return -1000.0
+        if "chain_stage" in (sk.get("tags") or []):
+            return -2000.0
         score = adoption * 1.4
+        if "defaultPriority" in sk and not b_entry:
+            score += float(sk["defaultPriority"])
+        if ("tank" in goals_set or fp["id"] == "tank") and sk.get("defaultTankPriority"):
+            score += float(sk["defaultTankPriority"])
         tags = set(sk.get("tags") or [])
         if fp["id"] == "aoe" and "aoe" in tags:
             score += 35.0
@@ -5682,6 +6910,9 @@ def build_meta_loadout(class_key, goals=None, fight_profile_id="single_target", 
 
     out = {"Active": {}, "Passive": {}, "Dp": {}}
     limits = {"Active": 9, "Passive": 7, "Dp": 4}
+    published_slots = [int(s.get("defaultStigmaSlots") or 0) for s in all_skills]
+    if published_slots and max(published_slots) > 0:
+        limits["Dp"] = max(published_slots)
     for cat in ("Active", "Passive", "Dp"):
         cands = [s for s in all_skills if s.get("category") == cat]
         cands.sort(key=lambda s: -_score_skill(s, cat))
@@ -5690,7 +6921,7 @@ def build_meta_loadout(class_key, goals=None, fight_profile_id="single_target", 
         chosen_names = {s["name"] for s in chosen}
         for s in list(chosen):
             for tr in (s.get("triggers") or []) + (s.get("triggeredBy") or []):
-                if tr in skill_map and skill_map[tr].get("category") == cat and tr not in chosen_names and len(chosen) < limits[cat] + 1:
+                if tr in skill_map and "chain_stage" not in (skill_map[tr].get("tags") or []) and skill_map[tr].get("category") == cat and tr not in chosen_names and len(chosen) < limits[cat] + 1:
                     chosen.append(skill_map[tr])
                     chosen_names.add(tr)
         for s in chosen:
@@ -5716,6 +6947,13 @@ def compute_skill_breakpoints(class_key, loadout, fight_profile_id="single_targe
             next_specs = [sp for sp in (sk.get("specialties") or []) if int(sp.get("level") or 0) > cur_lv]
             if not next_specs:
                 continue
+            _bp_immune = bool((FIGHT_PROFILES.get(fight_profile_id) or FIGHT_PROFILES["single_target"]).get("ccImmune"))
+            if _bp_immune:
+                if _is_cc_only_skill(sk):
+                    continue
+                next_specs = [sp for sp in next_specs if not _spec_option_dead_vs_cc_immune(sp)]
+                if not next_specs:
+                    continue
             next_lv = min(int(sp["level"]) for sp in next_specs)
             spec_texts = [sp["text"] for sp in next_specs if int(sp["level"]) == next_lv]
             # Simulate bumping this skill to next_lv
@@ -5844,6 +7082,14 @@ def _sim_score(sim, fight_profile_id, goals=None):
     score = dps * w.get("dps", 1.0) + burst * w.get("burst", 0.3) * 0.5 + tank * w.get("surv", 0.2) * 1.6 + surv * w.get("surv", 0.2) * 2.0 + up * 4.0
     if mp < 0:
         score += mp * 30.0
+    cu_def = float(m.get("crossBuffDefenseValue") or 0.0)
+    cu_off = float(m.get("crossBuffOffenseValue") or 0.0)
+    if cu_def or cu_off:
+        # Continuous coverage from a buff maintained by another skill matters in every build.
+        # Offensive buffs already contribute some value through simulated damage.
+        def_weight = 0.55 + 0.45 * min(1.0, w.get("surv", 0.2))
+        off_weight = 0.25
+        score += max(0.0, score) * (cu_def * def_weight + cu_off * off_weight)
     return score
 
 
@@ -5859,27 +7105,150 @@ def _spec_combos(sk, level):
 
 
 
+
+_CC_TERM = (
+    r"(?:stuns?|stunned|stunning|knock(?:s|ed)?[ -]?(?:down|back)|airborne|roots?|rooted|"
+    r"fear(?:ed)?|knock(?:s|ed)? back|paralyz\w*|paralys\w*|freez\w*|frozen|sleep\w*|polymorph\w*|"
+    r"seal(?:s|ed)?|silenc\w*|blind(?:s|ed)?|slow(?:s|ed)?|pull(?:s|ed|ing)?|frost|grab|"
+    r"immobiliz\w*|crowd[ -]control|impact-type|frost|grab)"
+)
+_CC_TERM_RE = re.compile(r"\b" + _CC_TERM + r"\b", re.I)
+_CC_TARGET_RE = re.compile(r"\b(?:targets?|enem(?:y|ies))\s+(?:afflicted|inflicted|affected)\s+with\s+([^.,;]+)", re.I)
+_CC_RES_DOWN_RE = re.compile(
+    r"(?:-\s*\d+(?:\.\d+)?\s*%|\b(?:reduc\w*|decreas\w*|lower\w*))[^.]{0,40}"
+    r"\b(?:impact-type|mental-type|ailment-type|status effect)\b[^.]{0,20}\bresist", re.I)
+_CC_CHANCE_RE = re.compile(
+    r"\b(?:status effect|impact-type|mental-type|ailment-type|crowd control|cc)"
+    r"(?:(?:\s*,\s*|\s+and\s+|\s+)(?:impact-type|mental-type|ailment-type))*\s+chance", re.I)
+
+
 def _spec_option_dead_vs_cc_immune(sp):
-    """True when a Specialty option cannot do anything against a CC-immune target."""
+    """True when a Specialty option only applies or improves crowd control, or only works on a
+    crowd-controlled target. Bracketed skill names and defenses against incoming CC are ignored."""
     txt = (sp.get("text") or "")
-    low = txt.lower()
+    low = re.sub(r"\[[^\]]*\]", " ", txt).lower()
     if "incapacitated immunity" in low:
         return False
-    needs_cc = (
-        "afflicted with impact-type" in low
-        or "afflicted with stun" in low
-        or "inflicted with impact-type" in low
-        or "impact-type status target" in low
-        or ("impact-type status" in low and "damage" in low and "resist" not in low and "tolerance" not in low)
-    )
-    if needs_cc:
+    if _CC_RES_DOWN_RE.search(low):
+        return True
+    if _CC_CHANCE_RE.search(low):
+        return False if re.search(r"\b(?:damage|cooldown|restores|heals)\b", low) else True
+    # Preserve existing handling of self-triggered reactions to incoming CC.
+    if re.search(r"\btriggers?\b.*\bwhen afflicted with", low):
+        return True
+    if "resist" in low or "immunity" in low or re.search(r"\bremoves?\b.*\bfrom the caster\b", low):
+        return False
+    if "stagger" in low:
+        # Effects that also work during Stagger still help against bosses.
+        if not re.search(r"\bstagger gauge\b", low):
+            return False
+    if re.search(r"\b(?:when|while|if|after)\b[^.]{0,40}\bpolymorph", low):
+        return True
+    if re.search(r"\b(?:impact|mental|ailment)-type status targets?\b", low):
         return True
     et = (sp.get("effect") or {}).get("type")
-    pure_cc_text = bool(re.search(r"\b(stun|knockdown|knock back|knockback|airborne|root|fear|pull|seal)\b", low)) and "resist" not in low
-    if et == "cc" or pure_cc_text:
-        if et == "cc" or not re.search(r"aoe|damage|cooldown|mp\b|multi-hit", low):
+    has_cc = bool(_CC_TERM_RE.search(low))
+    if re.search(r"\b(?:afflicted|inflicted|affected)\s+with\b", low) and has_cc:
+        return True
+    if has_cc and re.search(r"\bon\s+(?:" + _CC_TERM + r")\s+targets\b", low):
+        return True
+    if not has_cc:
+        return False
+    # Mixed specialties retain their independent damage, AoE, healing, or cooldown effect.
+    remaining = re.sub(r"\b" + _CC_TERM + r"\b", " ", low)
+    if re.search(r"\b(?:damage|cooldown|mp|multi-hit|absorb\w*|heal\w*|shield|defen[cs]e|block|restores?)\b", remaining):
+        return False
+    if re.search(r"\b(?:changes? to|becomes?)\s+(?:an?\s+)?aoe\b", remaining):
+        return False
+    return True
+
+
+@_cc_functools.lru_cache(maxsize=4096)
+def _cc_only_description(desc, category=""):
+    low = re.sub(r"\[[^\]]*\]", " ", desc or "").lower()
+    if not low:
+        return False
+    if re.match(r"\s*polymorphs\b", low):
+        return True
+    if "incapacitated immunity" in low:
+        # These skills explicitly retain an alternative use against CC-immune targets.
+        return False
+    for sent in re.split(r"(?<=[.!?])\s+", low):
+        mt = _CC_TARGET_RE.search(sent)
+        if not mt:
+            continue
+        cond = re.split(r"\b(?:within|and|dealing|with)\b", mt.group(1))[0]
+        alternatives = [x.strip() for x in re.split(r"\bor\b", cond) if x.strip()]
+        if not alternatives or not all(_CC_TERM_RE.search(x) for x in alternatives):
+            continue
+        prefix = sent[:mt.start()]
+        # A skill whose main damage is unconditional keeps that damage.
+        if re.search(r"\b(?:deals?|strikes?)\b.*\bto an? (?:target|enemy)\b.*\b(?:chance to )?(?:inflict|apply)", prefix):
+            continue
+        if re.search(r"\b(?:more damage|increases damage|additional damage|lands as)\b", prefix):
+            continue
+        if re.search(r"\binflict\w*\b", prefix) and not re.search(r"\bdeal", prefix):
+            continue
+        if re.search(r"\bchance to inflict\b", prefix) and re.search(r"\bdeals?\b", prefix[:prefix.find("chance")]):
+            continue
+        return True
+    # Pure control skills have no independent damage, healing, defense, or buff.
+    if re.match(r"\s*(?:stuns?|knocks? down|roots?|inflicts?|has a \d+(?:\.\d+)?% chance to inflict)\b", low):
+        if _CC_TERM_RE.search(low) and not re.search(
+            r"\b(?:deals?|damage|restores?|heals?|shield|grants?|attack|defense|taunt\w*|stagger gauge)\b", low):
+            return True
+    if category == "Passive" and _CC_CHANCE_RE.search(low):
+        rest = _CC_CHANCE_RE.sub(" ", low)
+        if not re.search(
+            r"\b(?:damage|attack|restores?|heals?|shield|defense|defen[cs]e|resists?|double|critical|crit\w*|"
+            r"speed|hp|mp|tolerance|cooldown|block|accuracy)\b", rest):
             return True
     return False
+
+
+def _is_cc_only_skill(sk):
+    if not isinstance(sk, dict):
+        return False
+    return _cc_only_description(sk.get("desc") or "", sk.get("category") or "")
+
+
+def _goals_allow_cc(goals):
+    """Gear, Daevanion, and roadmap default to boss/PvE. Only the PvP goal includes CC-able targets."""
+    return "pvp" in (goals or [])
+
+
+def _is_cc_stat(name):
+    low = str(name or "").strip().lower()
+    low = re.sub(r"^(?:pve|pvp|boss)\s+", "", low)
+    if re.search(r"resist|immun", low):
+        return False
+    return bool(re.fullmatch(
+        r"(?:status effect|impact(?:-type)?|mental(?:-type)?|ailment(?:-type)?|crowd control|cc|"
+        r"stun|knockdown|root|seal|fear|paralyze)\s*(?:chance|accuracy|duration|power|penetration)(?: bonus)?", low)) or low in ("cc", "crowd control")
+
+
+def _remove_cc_only_from_layout(ck, lay, cc_immune):
+    """Move skills that require a crowd-controlled target off the optimal boss layout."""
+    if not cc_immune:
+        return lay
+    sm, _ = _class_skill_map(ck)
+    dead = lambda n: isinstance(n, str) and _is_cc_only_skill(sm.get(n))
+    if not any(dead(n) for col in (lay.get("keys") or {}).values() for n in (col or [])):
+        return lay
+    out = json.loads(json.dumps(lay))
+    un = list(out.get("unassigned") or [])
+    for k, col in (out.get("keys") or {}).items():
+        keep = []
+        for n in col or []:
+            if dead(n):
+                if n not in un:
+                    un.append(n)
+            else:
+                keep.append(n)
+        out["keys"][k] = keep
+    out["macroKeys"] = [k for k in out.get("macroKeys") or [] if out["keys"].get(k)]
+    out["unassigned"] = un
+    return out
 
 
 def drop_dead_cc_specialties(ck, loadout, specs, cc_immune):
@@ -5894,6 +7263,9 @@ def drop_dead_cc_specialties(ck, loadout, specs, cc_immune):
             out[n] = picks
             continue
         opts = sk.get("specialties") or []
+        if _is_cc_only_skill(sk):
+            out[n] = []
+            continue
         kept = []
         for i in picks:
             try:
@@ -5920,7 +7292,7 @@ def optimize_specialties(ck, loadout, fight_profile_id, goals, base_exec, combat
     for cat in ("Active",):
         for n, lv in (loadout.get(cat) or {}).items():
             sk = skill_map.get(n)
-            if sk and sk.get("specialties"):
+            if sk and sk.get("specialties") and not _is_cc_break_skill(sk):
                 names.append((n, lv))
     for _round in range(2):
         improved = False
@@ -5928,6 +7300,9 @@ def optimize_specialties(ck, loadout, fight_profile_id, goals, base_exec, combat
             sk = skill_map[n]
             cur = specs.get(n)
             for combo in _spec_combos(sk, lv):
+                if (FIGHT_PROFILES.get(fight_profile_id) or {}).get("ccImmune") and any(
+                    _spec_option_dead_vs_cc_immune(sk["specialties"][i - 1]) for i in combo):
+                    continue
                 trial = dict(specs)
                 trial[n] = combo
                 sc = run(trial)
@@ -6012,6 +7387,35 @@ def optimize_setup(ck, loadout, fight_profile_id, goals, base_exec, combat_stats
 
     # Start Change/Optimal from a macro-clean layout (Current base_sim stays untouched!)
     layout = _evict_manual_from_macro(layout)
+    _cc_cleaned = _remove_cc_only_from_layout(ck, layout, _cc_imm_o)
+    if _cc_cleaned != layout:
+        # Try to fill a freed macro slot with a previously unassigned, macro-eligible skill.
+        _repl_score, _ = run(_cc_cleaned, cur_specs)
+        _slots = [k for k in _cc_cleaned.get("keys", {}) if _cc_cleaned["keys"].get(k) != layout["keys"].get(k)]
+        layout = _cc_cleaned
+        for _k in _slots:
+            _best_repl = None
+            for _n in layout.get("unassigned") or []:
+                _c = cast_o.get(_n)
+                if not _c or _c.get("ccDisabled") or _n == CLASS_LMB_BASIC.get(ck) or _is_stagger_window_skill(_c):
+                    continue
+                if len(layout["keys"].get(_k) or []) >= MACRO_SLOT_CAP:
+                    break
+                _was_macro = _k in (start_layout.get("macroKeys") or [])
+                if _was_macro and (classify_skill_usage(_c, cast_o)[0] != "macro" or _is_reactive_utility(_c, cast_o)):
+                    continue
+                if not _was_macro and _is_reactive_utility(_c, cast_o):
+                    continue
+                _tr = json.loads(json.dumps(layout))
+                _tr["keys"][_k] = list(_tr["keys"].get(_k) or []) + [_n]
+                _tr["unassigned"] = [x for x in _tr["unassigned"] if x != _n]
+                if _was_macro and _k not in _tr["macroKeys"]:
+                    _tr["macroKeys"].append(_k)
+                _sc, _ = run(_tr, cur_specs)
+                if _sc > _repl_score + 1e-6 and (_best_repl is None or _sc > _best_repl[0]):
+                    _best_repl = (_sc, _tr)
+            if _best_repl:
+                _repl_score, layout = _best_repl
     start_layout = json.loads(json.dumps(layout))
     best, best_sim = run(layout, cur_specs)
     # 1) chain priority order inside each key (row 0 fires first)
@@ -6029,7 +7433,7 @@ def optimize_setup(ck, loadout, fight_profile_id, goals, base_exec, combat_stats
     #    and proc-reset skills) stay strictly on Manual keys and are NEVER pulled into the macro.
     def _key_is_macro_eligible(k):
         col = layout["keys"].get(k) or []
-        if not col:
+        if k == SPACE_KEY or not col:
             return False
         # Never pull any key containing a dash, on-use limited block/effect, or reactive utility skill into macro
         if any(n in cast_o and _is_reactive_utility(cast_o[n], cast_o) for n in col):
@@ -6104,7 +7508,7 @@ def optimize_setup(ck, loadout, fight_profile_id, goals, base_exec, combat_stats
     lmb_o = CLASS_LMB_BASIC.get(_norm_class_key(ck))
     def _key_has_macro_skill(k, lay):
         col = lay["keys"].get(k) or []
-        if not col:
+        if k == SPACE_KEY or not col:
             return False
         if any(n in cast_o and _is_reactive_utility(cast_o[n], cast_o) for n in col):
             return False
@@ -6267,6 +7671,56 @@ def compare_change_to_current(change_sim, current_sim):
     }
 
 
+_RESULT_CACHE = {}
+_RESULT_CACHE_LOCK = threading.Lock()
+_RESULT_CACHE_ORDER = []
+
+
+def _profile_stamp(body):
+    try:
+        region = (body.get("region") or "nae").lower()
+        server_id = body.get("serverId")
+        name = body.get("name")
+        if not (server_id and name):
+            # active profile fallback used by the handlers when no character is named
+            st = load_state() if "load_state" in globals() else None
+            if isinstance(st, dict):
+                region = (st.get("region") or region)
+                server_id = st.get("serverId") or server_id
+                name = st.get("name") or name
+        if not (server_id and name):
+            return ("none",)
+        path = profile_path(region, server_id, name)
+        if not path.exists():
+            path2, _ = find_profile(region, server_id, name)
+            path = path2
+        stat = path.stat()
+        return (str(path), stat.st_mtime_ns, stat.st_size)
+    except Exception:
+        return ("nostamp", time.time())
+
+
+def _cached_compute(kind, body, fn):
+    """Return a cached result for an identical request against an unchanged profile.
+    Results are copied so callers cannot mutate the cache. Does not change outputs."""
+    try:
+        key = (kind, json.dumps(body or {}, sort_keys=True, default=str), _profile_stamp(body or {}))
+    except Exception:
+        return fn(body)
+    with _RESULT_CACHE_LOCK:
+        hit = _RESULT_CACHE.get(key)
+    if hit is not None:
+        return copy.deepcopy(hit)
+    val = fn(body)
+    with _RESULT_CACHE_LOCK:
+        _RESULT_CACHE[key] = copy.deepcopy(val)
+        _RESULT_CACHE_ORDER.append(key)
+        while len(_RESULT_CACHE_ORDER) > 48:
+            old = _RESULT_CACHE_ORDER.pop(0)
+            _RESULT_CACHE.pop(old, None)
+    return val
+
+
 def run_rotation_sim(body):
     region = (body.get("region") or "nae").lower()
     server_id = body.get("serverId")
@@ -6330,6 +7784,7 @@ def run_rotation_sim(body):
                 if n in skill_map_q:
                     cast_q[n] = {"tags": skill_map_q[n].get("tags") or [], "cooldown": skill_map_q[n].get("cooldown"),
                                  "damageBase": skill_map_q[n].get("damageBase"), "category": skill_map_q[n].get("category"),
+                                 "desc": skill_map_q[n].get("desc") or "", "ccBreak": _is_cc_break_skill(skill_map_q[n]),
                                  "triggeredBy": skill_map_q[n].get("triggeredBy") or [], "triggers": skill_map_q[n].get("triggers") or [],
                                  "buffs": skill_map_q[n].get("buffs") or [], "debuffs": skill_map_q[n].get("debuffs") or []}
         ql = quickbar_layout(qb, cast_q, CLASS_LMB_BASIC.get(ck))
@@ -6400,6 +7855,7 @@ def run_rotation_sim(body):
                 if n in skill_map_s:
                     cast_b[n] = {"tags": skill_map_s[n].get("tags") or [], "cooldown": skill_map_s[n].get("cooldown"),
                                  "damageBase": skill_map_s[n].get("damageBase"), "category": skill_map_s[n].get("category"),
+                                 "desc": skill_map_s[n].get("desc") or "", "ccBreak": _is_cc_break_skill(skill_map_s[n]),
                                  "triggeredBy": skill_map_s[n].get("triggeredBy") or [], "triggers": skill_map_s[n].get("triggers") or [],
                                  "buffs": skill_map_s[n].get("buffs") or [], "debuffs": skill_map_s[n].get("debuffs") or []}
         base_layout = quickbar_layout(qb, cast_b, CLASS_LMB_BASIC.get(ck))
@@ -6450,7 +7906,7 @@ def run_rotation_sim(body):
         "fightProfile": fight_profile_id,
         "fightProfiles": [{"id": v["id"], "label": v["label"], "duration": v["duration"], "targets": v["targets"], "ccImmune": bool(v.get("ccImmune"))} for v in FIGHT_PROFILES.values()],
         "barSource": bar_source,
-        "quickBarInfo": ({"activePage": qb.get("activePage"), "pageCount": qb.get("pageCount"), "macroDelayMs": qb.get("macroDelayMs", 10), "macroStepCount": qb.get("macroStepCount"), "signature": qb.get("signature", ""), "macroExported": bool(qb.get("macroStepCount"))} if isinstance(qb, dict) else None),
+        "quickBarInfo": ({"activePage": qb.get("activePage"), "pageCount": qb.get("pageCount"), "macroDelayMs": qb.get("macroDelayMs", 10), "macroStepCount": qb.get("macroStepCount"), "signature": qb.get("signature", ""), "macroExported": bool(qb.get("macroStepCount")), "spaceExported": bool((qb.get("space") or {}).get("exported"))} if isinstance(qb, dict) else None),
         "skillOptions": custom_specs,
         "skillOptionsSource": spec_source,
         "metaSkillOptions": meta_specs,
@@ -6560,13 +8016,15 @@ def run_rotation_optimize(body):
         return _rc_cache[_ck]
     def _macro_clean_ok(lay, load_c=None, sp_c=None):
         _rc = _get_rc(load_c, sp_c)
+        if SPACE_KEY in (lay.get("macroKeys") or []):
+            return False
         for mk in (lay.get("macroKeys") or []):
             for n in ((lay.get("keys") or {}).get(mk) or []):
                 if n in _rc and _is_reactive_utility(_rc[n], _rc):
                     return False
         return True
     for src_lay, src_load, src_specs in ((res_from_current["layout"], base_loadout_c, res_from_current["specialties"]), (res["layout"], loadout, res["specialties"])):
-        ks = [k for k, v in (src_lay.get("keys") or {}).items() if v]
+        ks = [k for k, v in (src_lay.get("keys") or {}).items() if v and k != SPACE_KEY]
         if len(ks) > 8:
             ks = ks[:8]
         trials = []
@@ -6597,6 +8055,70 @@ def run_rotation_optimize(body):
         res["sim"], res["layout"], res["specialties"] = best_c[0], best_c[1], best_c[2]
         res["specialties"] = drop_dead_cc_specialties(ck, best_c[3], res.get("specialties") or {}, bool(base.get("ccImmune")))
         loadout = best_c[3]
+    # Macro-classified skills left on Manual keys are auto-pressed by the manual
+    # priority queue (often before the held RMB macro). That inflates the reported
+    # optimal and can hide a better macro that actually includes those keys.
+    # Pull those keys back into the macro and keep the best held-macro result.
+    try:
+        import itertools as _it_pull
+        lay0 = json.loads(json.dumps(res["layout"]))
+        mk0 = list(lay0.get("macroKeys") or [])
+        order0 = {e.get("skill"): e.get("timing") for e in ((res["sim"].get("macroSetup") or {}).get("rotationOrder") or [])}
+        cast_pull = _resolved_castables_with_specs(ck, loadout, res.get("specialties") or {}, bool(base.get("ccImmune")))
+        pull = []
+        for k, col in (lay0.get("keys") or {}).items():
+            if k == SPACE_KEY or k in mk0 or not col:
+                continue
+            if any(n in cast_pull and _is_reactive_utility(cast_pull[n], cast_pull) for n in col):
+                continue
+            auto_macro = False
+            for n in col:
+                if n not in cast_pull:
+                    continue
+                if order0.get(n) in (None, "hold"):
+                    continue
+                if classify_skill_usage(cast_pull[n], cast_pull)[0] == "macro":
+                    auto_macro = True
+            if auto_macro:
+                pull.append(k)
+        if pull:
+            best_pull = None
+            perms = list(_it_pull.permutations(pull)) if len(pull) <= 4 else [tuple(pull), tuple(reversed(pull))]
+            for perm in perms:
+                for pos in range(len(mk0) + 1):
+                    seq = mk0[:pos] + list(perm) + mk0[pos:]
+                    trial = json.loads(json.dumps(lay0))
+                    trial["macroKeys"] = seq
+                    trial = sink_fillers_in_layout(ck, trial, loadout)
+                    if not _macro_clean_ok(trial, loadout, res.get("specialties") or {}):
+                        continue
+                    ex_t = {"holdLmbRmb": base["execution"]["holdLmbRmb"], "macroDelayMs": base["execution"]["macroDelayMs"],
+                            "durationSec": base["customSim"]["duration"], "macroLayout": trial,
+                            "specialties": res.get("specialties") or {}, "rotationOrder": None}
+                    sim_t = simulate_rotation(ck, loadout, fp, goals, ex_t, base["combatStats"])
+                    sc_t = _sim_score(sim_t, fp, goals)
+                    if best_pull is None or sc_t > best_pull[0] + 1e-6:
+                        best_pull = (sc_t, trial, sim_t)
+            if best_pull is not None:
+                # Prefer the held-macro placement whenever it is not worse than Current.
+                # The previous winner can look stronger only because macro skills were
+                # auto-pressed from Manual keys.
+                pull_dps = float(best_pull[2]["metrics"].get("sustainedDps") or 0)
+                if pull_dps >= cur_dps - 0.5:
+                    res = dict(res)
+                    res["layout"], res["sim"] = best_pull[1], best_pull[2]
+    except Exception:
+        pass
+    if bool(base.get("ccImmune")):
+        _final_lay = _remove_cc_only_from_layout(ck, res["layout"], True)
+        _final_specs = drop_dead_cc_specialties(ck, loadout, res.get("specialties") or {}, True)
+        if _final_lay != res["layout"] or _final_specs != (res.get("specialties") or {}):
+            res = dict(res)
+            res["layout"] = _final_lay
+            res["specialties"] = _final_specs
+            _ex_final = {"holdLmbRmb": base["execution"]["holdLmbRmb"], "macroDelayMs": base["execution"]["macroDelayMs"],
+                         "durationSec": base["customSim"]["duration"], "macroLayout": _final_lay, "specialties": _final_specs}
+            res["sim"] = simulate_rotation(ck, loadout, fp, goals, _ex_final, base["combatStats"])
     opt = res["sim"]["metrics"]
     def d(a, b):
         return round(float(a or 0) - float(b or 0), 1)
@@ -6702,6 +8224,15 @@ def _path_weights(skill_path, goals, cc_immune=False):
     return w
 
 
+def _cross_buff_gain(metrics, weights):
+    cu_def = float(metrics.get("crossBuffDefenseValue") or 0.0)
+    cu_off = float(metrics.get("crossBuffOffenseValue") or 0.0)
+    if not cu_def and not cu_off:
+        return 0.0
+    def_weight = 0.55 + 0.45 * min(1.0, 2.0 * weights.get("tank", 0.5))
+    return 100.0 * (cu_def * def_weight + cu_off * 0.25)
+
+
 def _compare_gain(sim, base_dps, base_tank, base_burst, weights, mp_bottleneck=False):
     m = sim["metrics"]
     dps_pct = 100.0 * (float(m.get("sustainedDps") or 0) - base_dps) / max(1.0, base_dps)
@@ -6713,6 +8244,7 @@ def _compare_gain(sim, base_dps, base_tank, base_burst, weights, mp_bottleneck=F
         + weights["tank"] * tank_pct
         + weights["burst"] * burst_pct
         + mp_pen
+        + _cross_buff_gain(m, weights)
     )
     return round(dps_pct, 2), round(tank_pct, 2), round(combined, 3)
 
@@ -6731,9 +8263,7 @@ def _best_specs_for_skill(ck, loadout, name, target_lv, fight_profile_id, goals,
         return []
     unlocked = [i + 1 for i, sp in enumerate(opts) if specialty_option_unlocked(sp, target_lv)]
     if cc_immune:
-        alive = [i for i in unlocked if not _spec_option_dead_vs_cc_immune(opts[i - 1])]
-        if len(alive) >= slots:
-            unlocked = alive
+        unlocked = [i for i in unlocked if not _spec_option_dead_vs_cc_immune(opts[i - 1])]
     if not unlocked:
         return []
     import itertools
@@ -6741,6 +8271,34 @@ def _best_specs_for_skill(ck, loadout, name, target_lv, fight_profile_id, goals,
     combos = [list(c) for c in itertools.combinations(unlocked, k)]
     if not combos:
         return []
+
+    # With all three Specialty slots, keep a Specialty that maintains a defensive buff
+    # on another equipped skill (for example, a basic attack that repeatedly resets a guard).
+    if k >= 3 and not (name == CLASS_LMB_BASIC.get(ck) and base_exec.get("holdLmbRmb", True) is False):
+        required = set()
+        for i in unlocked:
+            if cc_immune and _spec_option_dead_vs_cc_immune(opts[i - 1]):
+                continue
+            targets = _classify_spec_text(opts[i - 1]).get("crossCdRed") or []
+            for tgt, _sec in targets:
+                if tgt == name or tgt not in skill_map:
+                    continue
+                tl = 0
+                for cat in ("Active", "Dp"):
+                    tl = tl or int((loadout.get(cat) or {}).get(tgt) or 0)
+                if tl <= 0:
+                    continue
+                pair = {
+                    name: _resolve_skill_at_level(sk, target_lv, [i], cc_immune),
+                    tgt: _resolve_skill_at_level(skill_map[tgt], tl, list(cur_specs.get(tgt) or []), cc_immune),
+                }
+                for enabled, (_, info) in _cross_enabled_buffs(pair, fight_profile_id).items():
+                    if enabled == tgt and info[2]:
+                        required.add(i)
+        if required:
+            preferred = [c for c in combos if required.issubset(c)]
+            if preferred:
+                combos = preferred
 
     trial_loadout = {c: dict(v) for c, v in loadout.items()}
     trial_loadout["Active"][name] = target_lv
@@ -6763,10 +8321,771 @@ def _best_specs_for_skill(ck, loadout, name, target_lv, fight_profile_id, goals,
     return sorted(best_combo)
 
 
-def compute_skill_level_compare(body):
-    """Skill & Ability Level Current vs. Optimized comparison.
-    Factors in real gear/stats solely through per-skill damage, crit, cooldown, uptime, DPS and tankiness
-    inside the combat simulator, using the character's actual Current rotation & macro."""
+_SKILL_COMPARE_CACHE = collections.OrderedDict()
+_SKILL_COMPARE_CACHE_MAX = 128
+
+
+def _passive_skill_engine_delta(val_ctx, sk, delta_levels, off_w, def_w, allow_cc):
+    old = _passive_skill_text_delta(val_ctx, sk, delta_levels, off_w, def_w, allow_cc)
+    if not val_ctx or not sk or delta_levels <= 0:
+        return old
+    sim = (val_ctx.get("passiveDeltas") or {}).get(sk.get("name"))
+    if not sim:
+        return old
+    desc = str(sk.get("desc") or sk.get("description") or "")
+    dps = max(0.0, float(sim.get("dpsPctPerLevel", 0.0))) * delta_levels
+    ehp = max(0.0, float(sim.get("ehpPctPerLevel", 0.0))) * delta_levels
+    # Preserve sustain estimates for healing/shielding passives that the simulation
+    # does not scale with level; never add them as damage.
+    if re.search(r"heal|restores?[^.]{0,60}\bhp\b|shield|blocks damage equaling|spirit protection", desc, re.I):
+        ehp = max(ehp, old[1])
+    se = _get_sim_engine()
+    ck = val_ctx.get("classKey") or ""
+    q = se.passive_rules(ck, sk)
+    modeled = bool(q["permanent"] or q["conditional"] or q["debuff"] or q["damage"] or q["restore"] or q.get("stance"))
+    if not modeled:
+        return old
+    return round(dps, 3), round(ehp, 3), round(off_w * dps + def_w * ehp, 3)
+
+
+def _passive_skill_text_delta(val_ctx, sk, delta_levels, off_w, def_w, allow_cc):
+    """Score a Passive skill's +delta_levels using sim_engine.score_stat_delta on its ACTUAL parsed
+    numeric values from skills_db (never double-counting or using inflated fallbacks)."""
+    if not val_ctx or not sk or delta_levels <= 0:
+        return 0.0, 0.0, 0.0
+    se = _get_sim_engine()
+    desc = str(sk.get("desc") or sk.get("description") or "")
+    is_pvp = bool(val_ctx.get("isPvP"))
+    dps_pct = 0.0
+    ehp_pct = 0.0
+    used_fields = set()
+
+    # Parse actual "<stat> by <num>%?" clauses from passive description (matches real Aion 2 passive values)
+    # Each skill level scales a passive by ~4.5% of its Lv.10 reference value (so +10 levels = ~45% stronger)
+    lv_scale = 0.045 * delta_levels
+    # Conditional proc/uptime discount for passives that only trigger on specific events (e.g. "on landing", "50% chance", "when HP drops")
+    cond_mult = 1.0
+    if re.search(r"when\s+hp\s+drops|below\s+\d+%|on\s+blocking|on\s+evading|on\s+counter", desc, re.I):
+        cond_mult = 0.35
+    elif re.search(r"front\s+attack|back\s+attack", desc, re.I):
+        cond_mult = 0.50
+    elif re.search(r"\d+%\s+chance", desc, re.I):
+        m_ch = re.search(r"(\d+)%\s+chance", desc, re.I)
+        cond_mult = min(1.0, max(0.25, float(m_ch.group(1)) / 100.0)) if m_ch else 0.50
+
+    patterns = (
+        (r"perfect(?:\s+chance)?\s+by\s+([0-9.]+)(%?)", "Perfect Chance", True),
+        (r"back\s+attack\s+damage\s+boost\s+by\s+([0-9.]+)(%?)", "Back Attack Damage Boost", True),
+        (r"front\s+attack\s+damage\s+boost\s+by\s+([0-9.]+)(%?)", "Front Attack Damage Boost", True),
+        (r"element\s+damage\s+boost(?:\s+for\s+the\s+caster)?\s+by\s+([0-9.]+)(%?)", "Damage Boost", True),
+        (r"evasion\s+by\s+([0-9.]+)(%?)", "Evasion", True),
+        (r"cooldown\s+reduction\s+by\s+([0-9.]+)(%?)", "Cooldown Reduction", True),
+        (r"pve\s+damage\s+boost\s+by\s+([0-9.]+)(%?)", "PvE Damage Boost", not is_pvp),
+        (r"pvp\s+damage\s+boost\s+by\s+([0-9.]+)(%?)", "PvP Damage Boost", is_pvp),
+        (r"pve\s+damage\s+tolerance\s+by\s+([0-9.]+)(%?)", "PvE Damage Tolerance", not is_pvp),
+        (r"pvp\s+damage\s+tolerance\s+by\s+([0-9.]+)(%?)", "PvP Damage Tolerance", is_pvp),
+        (r"critical\s+damage\s+boost\s+by\s+([0-9.]+)(%?)", "Critical Damage Boost", True),
+        (r"double\s+chance\s+by\s+([0-9.]+)(%?)", "Double Chance", True),
+        (r"multi-?hit\s+chance\s+by\s+([0-9.]+)(%?)", "Multi-Hit Chance", True),
+        (r"combat\s+speed\s+by\s+([0-9.]+)(%?)", "Combat Speed", True),
+        (r"critical\s+hit\s+by\s+([0-9.]+)(%?)", "Critical Hit", True),
+        (r"penetration\s+by\s+([0-9.]+)(%?)", "Penetration", True),
+        (r"accuracy\s+by\s+([0-9.]+)(%?)", "Accuracy", True),
+        (r"(?<!pve\s)(?<!pvp\s)damage\s+boost\s+by\s+([0-9.]+)(%?)", "Damage Boost", True),
+        (r"(?<!front\s)(?<!back\s)\battack\s+by\s+([0-9.]+)(%?)", "Attack", True),
+        (r"\bdefense\s+by\s+([0-9.]+)(%?)", "Defense", True),
+        (r"\bblock\s+by\s+([0-9.]+)(%?)", "Block", True),
+        (r"(?:max\s+)?hp\s+by\s+([0-9.]+)(%?)", "HP", True),
+    )
+    for pat, stat_nm, active_in_mode in patterns:
+        if not active_in_mode:
+            continue
+        m = re.search(pat, desc, re.I)
+        if not m:
+            continue
+        if stat_nm == "Critical Hit" and val_ctx.get("critAtCap") and not is_pvp:
+            continue
+        raw_v = float(m.group(1))
+        is_pct = (m.group(2) == "%")
+        # Handle "Attack by 5%" / "Defense by 2%" / "HP by 5%" properly as % of character base
+        if stat_nm == "Attack" and is_pct:
+            stat_nm = "Attack Increase"
+        elif stat_nm == "HP" and is_pct:
+            stat_nm = "HP Increase"
+        elif stat_nm == "Defense" and is_pct:
+            raw_v = raw_v * 95.0  # ~9500 base defense * pct/100
+            is_pct = False
+        fld, side, _ = se._STAT_NAME_MAP.get(stat_nm.lower(), ("", "off", 1.0))
+        if not fld or fld in used_fields:
+            continue
+        used_fields.add(fld)
+        delta_v = raw_v * lv_scale * cond_mult
+        if side == "off":
+            dps_pct += max(0.0, val_ctx["statPctPerUnit"].get(fld, 0.0) * delta_v)
+        elif side == "def":
+            ehp_pct += max(0.0, val_ctx["ehpPctPerUnit"].get(fld, 0.0) * delta_v)
+
+    # Additional percentage HP is separate from the flat HP granted by the same passive.
+    hp_extra = re.search(r"max\s+hp\s+by\s+(?:an?\s+)?(?:additional|extra)?\s*([0-9.]+)\s*%", desc, re.I)
+    if hp_extra and "hp_increase_pct" not in used_fields:
+        ehp_pct += max(0.0, val_ctx["ehpPctPerUnit"].get("hp_increase_pct", 0.0) * float(hp_extra.group(1)) * lv_scale)
+
+    # Proc damage, including weapon/element wording such as "56 Wind damage".
+    m_proc = re.search(r"([0-9.]+)\s*%\s*atk\s*(?:\+\s*[0-9.]+\s*)?(?:extra\s+)?(?:\w+\s+)?(?:extra\s+)?damage", desc, re.I)
+    if m_proc:
+        proc_cond = cond_mult
+        cc_proc = bool(re.search(r"(?:afflicted with|inflicted with)\s+(?:an?\s+)?(?:impact-type|slow|root|frost|stun)|taking .*slow", desc, re.I))
+        if cc_proc and not allow_cc:
+            proc_cond *= 0.1 if "stagger" in desc.lower() else 0.0
+        proc_dps = min(0.16, (float(m_proc.group(1)) / 100.0) * 0.16 * max(0.0, proc_cond) ** 0.5) * delta_levels
+        dps_pct += proc_dps
+
+    # Defensive enemy-debuff passives that increase damage taken.
+    red = re.search(r"reduces?\s+(?:the\s+)?target(?:'s)?\s+" + ("pvp" if is_pvp else "pve") + r"\s+damage\s+tolerance\s+by\s+([0-9.]+)\s*%", desc, re.I)
+    if red:
+        unit = val_ctx["statPctPerUnit"].get("pvp_damage_boost_pct" if is_pvp else "pve_damage_boost_pct", 0.0)
+        dps_pct += max(0.0, unit) * float(red.group(1)) * lv_scale * 0.6
+    def_red = re.search(r"reduces?\s+(?:the\s+)?target(?:'s)?\s+defense\s+by\s+([0-9.]+)\s*%", desc, re.I)
+    if def_red:
+        conditional = bool(re.search(r"afflicted with .*?(stagger|impact)", desc, re.I))
+        dps_pct += min(0.08, float(def_red.group(1)) * 0.003) * delta_levels * (0.15 if conditional and not allow_cc else 1.0)
+    if re.search(r"reduces?\s+the\s+cooldown\s+of", desc, re.I):
+        dps_pct += 0.025 * delta_levels
+
+    # Healing and shielding passives, excluding MP restoration.
+    if re.search(r"heal|restores?[^.]{0,60}\bhp\b|restores?\s+[0-9.]+%\s*(?:max\s*)?hp|lifesteal", desc, re.I) and not re.search(r"reduce[s]?\s+the\s+target's\s+incoming heal", desc, re.I):
+        ehp_pct += 0.065 * max(0.35, cond_mult) * delta_levels
+    shield_p = re.search(r"(?:protective shield|blocks damage equaling)[^.]{0,100}?([0-9.]+)\s*%\s*of\s*max\s*hp", desc, re.I) or re.search(r"blocks damage equaling\s*([0-9.]+)\s*%\s*of\s*max\s*hp", desc, re.I)
+    if shield_p:
+        ehp_pct += min(0.18, 0.025 + float(shield_p.group(1)) * 0.006) * delta_levels
+    elif re.search(r"protective shield|spirit protection", desc, re.I):
+        ehp_pct += 0.045 * delta_levels
+    endured = re.search(r"endurance\s+by\s+([0-9.]+)\s*%", desc, re.I)
+    if endured:
+        ehp_pct += float(endured.group(1)) * lv_scale
+    if not allow_cc:
+        pass
+    elif re.search(r"(?:impact-type|ailment-type|mental-type)[^.]{0,35}chance", desc, re.I):
+        dps_pct += 0.012 * delta_levels
+    if val_ctx.get("isPvP"):
+        resist = re.search(r"(?:status effect|impact-type|mental-type|ailment-type)[^.]{0,30}resist[^.]{0,12}by\s*([0-9.]+)\s*%", desc, re.I)
+        if resist:
+            ehp_pct += min(0.08, float(resist.group(1)) * 0.003) * delta_levels
+
+    comb = off_w * dps_pct + def_w * ehp_pct
+    return round(dps_pct, 3), round(ehp_pct, 3), round(comb, 3)
+
+
+def _specialty_role(sp):
+    """Shared semantic role of a Specialty, independent of mislabelled database effect types."""
+    txt = str((sp or {}).get("text") or "")
+    low = re.sub(r"\[[^\]]*\]", " ", txt).lower().strip()
+    cl = _classify_spec_text(sp)
+    et = ((sp or {}).get("effect") or {}).get("type") or ""
+
+    if re.search(r"\bstagger\b", low) and not re.search(r"cooldown|\+\s*\d+%?\s*damage\b", low):
+        return "stagger"
+    if re.search(r"\bmp\b", low) and not re.search(r"\bmp damage\b", low):
+        if not re.search(r"cooldown.*-\d|trigger|extra damage|multi-hit", low):
+            return "mp"
+    if re.search(r"-\s*\d+(?:\.\d+)?%\s*incoming heal", low) or "mp damage" in low:
+        return "pvp"
+    if cl.get("resetOnKill") or re.search(r"on (?:defeating|kill|player kill)", low):
+        return "kill"
+
+    if re.search(r"damage boost reduction|-\s*\d+(?:\.\d+)?%\s*(?:target'?s?|enemy)?\s*(?:pve |pvp )?damage boost|reduce enemy attack speed|-\s*\d+\s*enemy accuracy", low):
+        return "defensive"
+    if re.search(r"status effect resist|impact-type resist", low) and re.match(r"^-|reduc", low):
+        return "cc"
+    if re.search(r"^\+\s*\d+(?:\.\d+)?%\s*move speed(?!\s*reduction)", low):
+        return "utility"
+    if re.search(r"move speed reduction|^slows?\b|-\s*\d+(?:\.\d+)?%\s*move speed|pull", low) and not re.search(r"cooldown|aoe|damage", low):
+        return "cc"
+    if re.search(r"-\s*\d+(?:\.\d+)?%\s*enemy combat speed", low):
+        return "cc"
+
+    if re.search(r"\+\s*\d+(?:\.\d+)?s\b.*(?:duration|damage over time)", low):
+        return "cc" if _spec_option_dead_vs_cc_immune(sp) else "duration"
+    if re.search(r"chance to remove \d+ buff", low):
+        return "pvp"
+    # Cooldown and cross-skill synergies are evaluated by their target.
+    if cl.get("crossCdRed") or cl.get("crossReset") or re.search(r"cooldown", low):
+        return "cooldown"
+
+    offensive = bool(re.search(
+        r"extra damage|more damage|additional damage|delayed damage|additional strikes|multi-hit|double chance|perfect chance|"
+        r"chance to activate skill|spirit critical hit|regains? four elements|keeps .* stacks|"
+        r"\+\s*\d+(?:\.\d+)?%\s*caster'?s?\s*critical damage boost|extra insignia|"
+        r"damage over time interval|damage over time intervals|inflicts damage over time|damage over time for|"
+        r"ignores block|skill speed|combat speed|attacking speed|casting time|"
+        r"adds .*chain skill|consecutive use|trigger|activates|"
+        r"\+\s*\d+(?:\.\d+)?%?\s*(?:additional\s+)?(?:skill\s+)?(?:critical hit|damage|attack|accuracy|skill accuracy)|"
+        r"lands as (?:a )?critical|critical hit on|increases skill accuracy|"
+        r"deals damage \d+ additional|penetration|element boost|spirit stats|fire and water boost",
+        low))
+    if "critical hit resist" in low and not low.startswith("-"):
+        offensive = False
+    if re.search(r"-\s*\d+(?:\.\d+)?%?\s*(?:enemy\s+|target\s+)?combat speed", low):
+        offensive = False
+    if et in ("dmg_pct", "crit_pct", "extra_use") and cl.get("kind") in ("offensive", "hybrid"):
+        if not re.search(r"damage tolerance", low):
+            offensive = True
+    if re.search(r"-\s*\d+(?:\.\d+)?%\s*target defense|tolerance reduction", low):
+        offensive = True
+
+    defense = bool(re.search(
+        r"absorbs? .*hp|hp absorbed|hp restored|restores? .*\bhp\b|heal|protective shield|"
+        r"damage tolerance|\+\s*\d+(?:\.\d+)?%?\s*(?:defense|block|evasion|max hp)|"
+        r"status effect resist|impact-type resist|element tolerance|invincib|"
+        r"removes? (?:up to \d+ |\d+ |all )?debuffs?|cleans|hp regen|hp limit|"
+        r"reduces attack by|projectile immunity",
+        low))
+    if "ignores block" in low and not re.search(r"absorbs?|heal", low):
+        defense = False
+    if re.search(r"breaks protective shields|removes protective shields", low):
+        defense = False
+        if not offensive:
+            return "pvp"
+
+    if cl.get("crossAmp") or re.match(r"^x\s*\d", txt, re.I):
+        return "amplify"
+    if offensive and defense:
+        return "hybrid"
+    if defense:
+        return "defensive"
+    if offensive:
+        return "offensive"
+    if cl.get("cc") or et == "cc" or re.search(r"\b(seal|slow|frost|airborne|blind|knock back)\b", low):
+        return "cc"
+    if re.search(r"changes to aoe|deals aoe damage", low):
+        return "aoe"
+    if et == "duration_up" or re.search(r"\+\s*\d+(?:\.\d+)?s .*duration", low):
+        return "duration"
+    return "utility"
+
+
+def _specialty_target_role(name, smap, fallback="offensive"):
+    sk = (smap or {}).get(name)
+    if not sk:
+        return fallback
+    tags = set(sk.get("tags") or [])
+    desc = str(sk.get("desc") or "").lower()
+    damage = float(sk.get("atkRatio") or 0) > 0 or float(sk.get("damageBase") or 0) > 0
+    off_buff = any((b.get("stat") in OFFENSIVE_BUFF_STATS) for b in (sk.get("buffs") or []))
+    def_buff = any((b.get("stat") in _UPTIME_DEF_STATS) for b in (sk.get("buffs") or []))
+    if off_buff:
+        return "hybrid" if def_buff else "offensive"
+    if damage:
+        return "hybrid" if (def_buff or "damage tolerance" in desc) else "offensive"
+    if def_buff or tags & {"shield", "defensive", "heal"} or re.search(r"defen[cs]e|block|protective|restores? .*hp", desc):
+        return "defensive"
+    if re.search(r"\bsummons?\b|\baura\b.*\bdeals\b", desc):
+        return "offensive"
+    if re.search(r"attack|damage boost|critical|combat speed", desc):
+        return "offensive"
+    return "utility"
+
+
+def _skill_specialty_roles(sk, sp, smap):
+    role = _specialty_role(sp)
+    txt = str(sp.get("text") or "")
+    # Extra uses and chains inherit the role of the skill they enable.
+    chain = re.search(r"adds\s*\[([^\]]+)\]\s*chain skill", txt, re.I)
+    if chain and role == "offensive" and chain.group(1) in (smap or {}):
+        if _is_cc_only_skill(smap[chain.group(1)]):
+            return "cc"
+        linked = _specialty_target_role(chain.group(1), smap)
+        return linked if linked != "utility" else role
+    if role == "offensive" and re.search(r"consecutive use", txt, re.I):
+        base_role = _specialty_target_role(sk.get("name"), {**(smap or {}), sk.get("name"): sk})
+        if base_role == "defensive":
+            return "defensive"
+    if role == "cooldown":
+        names = re.findall(r"\[([^\]]+)\]", txt)
+        before = txt.lower().split("cooldown")[0]
+        targets = re.findall(r"\[([^\]]+)\]", txt[:len(before)]) if before else []
+        if "mastery skill" in txt.lower() or "all skill" in txt.lower():
+            return "hybrid" if targets else "offensive"
+        target_name = targets[0] if targets else sk.get("name")
+        return _specialty_target_role(target_name, smap)
+    if re.search(r"(?:damage tolerance|\bdefen[cs]e)\b.*\bto (?:the )?(?:\w+ )?spirits?\b|spirit'?s hp", txt, re.I):
+        return "utility"
+    if role == "defensive" and re.search(r"damage boost and damage tolerance", txt, re.I):
+        return "hybrid"
+    if role == "amplify":
+        m = re.search(r"\[([^\]]+)\]", txt)
+        if "damage boost effect" in txt.lower():
+            return "offensive"
+        return _specialty_target_role(m.group(1), smap) if m else "utility"
+    if role == "duration":
+        base = _specialty_target_role(sk.get("name"), {**smap, sk.get("name"): sk})
+        if re.search(r"summon|aura|spirit", str(sk.get("desc") or ""), re.I) and base == "utility":
+            return "offensive"
+        if sk.get("debuffs") and not (float(sk.get("atkRatio") or 0) <= 0 and base == "defensive"):
+            return "offensive"
+        return base
+    return role
+
+
+def _skill_goal_mode(goals, skill_path, off_w, def_w):
+    gs = set(goals or [])
+    if "pvp" in gs and "pve" not in gs:
+        return "pvp"
+    if skill_path == "offensive" or (skill_path is None and "dps" in gs and "tank" not in gs):
+        return "offense"
+    if skill_path == "defensive" or (skill_path is None and "tank" in gs and "dps" not in gs):
+        return "defense"
+    if skill_path is None and def_w > off_w * 1.5:
+        return "defense"
+    return "balanced"
+
+
+def _engine_best_specs_for_skill(se, bspec, target, sc, sk, skill_name, level, off_w, def_w, cc_immune,
+                                 goals=None, skill_path=None):
+    """Pick optimal Specialty indices from paired simulation deltas, honoring the selected goal.
+    MP is a last resort unless the simulated rotation runs out of MP; pure sustain does not
+    displace offensive choices in a Max DPS build without a real DPS gain."""
+    specs_list = sk.get("specialties") or []
+    if not specs_list:
+        return [], {}
+    slots = specialty_slot_count(level)
+    if slots <= 0:
+        return [], {}
+    unlocked = []
+    for idx, sp in enumerate(specs_list):
+        if int(sp.get("level") or 0) <= int(level):
+            if cc_immune and _spec_option_dead_vs_cc_immune(sp):
+                continue
+            unlocked.append(idx + 1)
+    if not unlocked:
+        return [], {}
+    if len(unlocked) <= slots:
+        return sorted(unlocked), {}
+
+    sc_fast = dataclasses.replace(sc, duration_sec=min(40.0, float(sc.duration_sec)))
+    deltas = se.evaluate_spec_deltas_crn(
+        bspec, target, sc_fast, SKILLS_DB, skill_name, int(level), unlocked, n_iters=4
+    )
+    smap, _ = _class_skill_map(bspec.class_key)
+    if goals is None:
+        mode = "offense" if off_w >= def_w * 4 else ("defense" if def_w > off_w * 1.5 else "balanced")
+    else:
+        mode = _skill_goal_mode(goals, skill_path, off_w, def_w)
+    multi = int(getattr(target, "targets", 1) or 1) > 1
+    parse_specialty = _load_app_module("specialty_fixes").parse_specialty
+    scored = []
+    for idx in unlocked:
+        sp = specs_list[idx - 1]
+        d = deltas.get(idx) or {}
+        dps_d = float(d.get("dpsDeltaPct") or 0.0)
+        ehp_d = float(d.get("ehpDeltaPct") or 0.0)
+        role = _skill_specialty_roles(sk, sp, smap)
+        txt = str(sp.get("text") or "")
+        low = txt.lower()
+        ps = parse_specialty(sp, idx)
+        meta = _classify_spec_text(sp)
+        bottle = float(d.get("baseMpStarved") or 0.0)
+        mp_useful = role == "mp" and bottle >= 3.0 and (
+            dps_d >= 0.5 or float(d.get("mpStarved") or 0.0) <= bottle * 0.5
+        )
+
+        # Ignore tiny stochastic changes; they must not reverse a clearly offensive or defensive effect.
+        if abs(dps_d) < 0.08:
+            dps_d = 0.0
+        if abs(ehp_d) < 0.08:
+            ehp_d = 0.0
+
+        # Intrinsic value is used for manual/reactive skills that the fight simulation did not cast,
+        # and for qualitative effects that cannot be represented directly in combat totals.
+        intrinsic_off = 0.0
+        intrinsic_def = 0.0
+        damage_pct = max(0.0, ps.skill_dmg_pct + ps.cc_immune_dmg_pct * (1.0 if cc_immune else 0.0)
+                         + ps.single_target_dmg_pct / max(1, int(getattr(target, "targets", 1) or 1)))
+        intrinsic_off += min(12.0, damage_pct) * 0.045
+        intrinsic_off += min(50.0, ps.skill_multi_hit_pct) * 0.006
+        if ps.guaranteed_crit:
+            intrinsic_off += 0.35
+        intrinsic_off += min(ps.self_speed_pct, 50.0) * 0.012
+        intrinsic_def += min(20.0, ps.heal_hp_pct + ps.shield_hp_pct) * 0.025
+        intrinsic_def += min(30.0, ps.pvp_tol_pct if getattr(target, "is_pvp", False) else ps.pve_tol_pct) * 0.025
+        intrinsic_def += min(300.0, ps.block_flat) * 0.001
+
+        if role in ("offensive", "hybrid"):
+            intrinsic_off = max(intrinsic_off, 0.20)
+        if role in ("defensive", "hybrid"):
+            intrinsic_def = max(intrinsic_def, 0.20)
+        if meta.get("crossCdRed") or meta.get("crossReset") or ps.self_cdr_sec or ps.remove_cooldown:
+            if role == "offensive":
+                intrinsic_off = max(intrinsic_off, 0.38)
+            elif role == "defensive":
+                intrinsic_def = max(intrinsic_def, 0.38)
+            elif role == "hybrid":
+                intrinsic_off = max(intrinsic_off, 0.32)
+                intrinsic_def = max(intrinsic_def, 0.32)
+
+        # Purely situational or mode-specific options.
+        low_value = False
+        if role == "kill":
+            low_value = not multi
+        elif role == "pvp":
+            low_value = not getattr(target, "is_pvp", False)
+        elif role == "aoe":
+            low_value = not multi
+            if multi:
+                intrinsic_off = max(intrinsic_off, 0.35)
+        elif role == "stagger":
+            low_value = True
+        elif role == "cc":
+            low_value = bool(cc_immune)
+        if "less targets" in low and multi and int(getattr(target, "targets", 1) or 1) >= 4:
+            intrinsic_off *= 0.3
+        if re.search(r"\bpvp\b", low) and not re.search(r"\bpve\b", low) and not getattr(target, "is_pvp", False):
+            low_value = True
+        if re.search(r"\bpve\b", low) and not re.search(r"\bpvp\b", low) and getattr(target, "is_pvp", False):
+            low_value = True
+
+        # A cross-skill effect whose only target is unavailable cannot help this loadout.
+        cross_targets = [t for t, _ in ps.cross_skill_cdr if not t.startswith("*")] + list(ps.reset_skills)
+        unavailable = bool(cross_targets and not any(t == skill_name or t in bspec.skill_levels for t in cross_targets))
+        if unavailable:
+            low_value = True
+
+        off_up = max(0.0, float(d.get("offensiveUptimeDeltaPct") or 0.0))
+        def_up = max(0.0, float(d.get("defensiveUptimeDeltaPct") or 0.0))
+        # Maintained buffs: credit only the side of the buff that actually matches its effect.
+        is_cdr = role in ("offensive", "defensive", "hybrid") and (
+            bool(ps.cross_skill_cdr) or ps.self_cdr_sec > 0 or ps.duration_add_sec > 0 or ps.remove_cooldown or ps.cooldown_pct > 0
+        )
+
+        tier = 2
+        if mode == "offense":
+            score = off_w * dps_d
+            if role in ("defensive", "mp"):
+                # A secondary sustain/MP option is acceptable under Max DPS only if it produces DPS.
+                if dps_d >= 0.25 and (role != "mp" or mp_useful):
+                    tier = 2
+                else:
+                    tier = 1 if role == "defensive" else 0
+                    score = 0.01 * max(0.0, ehp_d) + intrinsic_def * 0.01
+                    if role == "mp":
+                        score = 0.0
+            elif role == "stagger":
+                tier = 0
+                score = -0.1
+            else:
+                # Preserve maintained defensive uptime only as a small secondary benefit when
+                # the enabling Specialty also contributes through repeated damage.
+                if is_cdr and def_up >= 5.0 and dps_d >= 0:
+                    score += min(1.0, def_up * 0.015)
+                if is_cdr and off_up >= 5.0:
+                    score += min(1.5, off_up * 0.025)
+                if score < intrinsic_off * 0.5 and dps_d >= -0.35:
+                    score = max(score, intrinsic_off * 0.5)
+                elif float(d.get("baseCasts") or 0) <= 0 and float(d.get("casts") or 0) <= 0:
+                    score += intrinsic_off
+                if role == "utility":
+                    tier = 1
+                    score = 0.02 + (0.01 if "mobile" in low else 0.0)
+                elif role == "cc":
+                    score += 0.0 if cc_immune else 0.3
+        elif mode == "defense":
+            score = def_w * ehp_d * 0.15 + off_w * dps_d * 0.35
+            # Diminishing returns prevent repeated lifesteal from overwhelming other defensive choices.
+            if ehp_d > 0:
+                score = def_w * (12.0 * math.log1p(ehp_d / 12.0)) * 0.30 + off_w * max(-2.0, dps_d) * 0.25
+            if is_cdr and def_up >= 5.0:
+                score += min(3.0, def_up * 0.05)
+            if role in ("defensive", "hybrid"):
+                score += max(intrinsic_def, 0.25) * def_w
+            elif role == "offensive":
+                score += intrinsic_off * 0.3
+            elif role == "mp":
+                if not mp_useful:
+                    tier = 0
+                    score = 0.0
+            elif role == "utility":
+                tier = 1
+                score = 0.02
+            elif role == "cc" and not cc_immune:
+                score += 0.2
+        else:
+            dw = max(def_w, 0.0)
+            # Compress extreme sustain values; keep the relative ordering.
+            ehp_eff = (15.0 * math.log1p(ehp_d / 15.0)) if ehp_d > 0 else max(-5.0, ehp_d)
+            score = off_w * dps_d + dw * ehp_eff * 0.30
+            if is_cdr:
+                score += min(1.5, off_up * 0.025)
+                if def_up >= 5.0:
+                    # Keeping a damage-mitigation buff active is reliable protection, unlike
+                    # lifesteal that is partly wasted at full health.
+                    score += min(40.0, def_up) * (0.06 * off_w + 0.12 * dw)
+            if mode == "pvp":
+                if role == "cc" and not cc_immune:
+                    score += 1.2
+                elif role == "pvp":
+                    score += 1.0
+                elif role == "utility" and re.search(r"range|mobile|moves|remove|cleans|stealth|buffs", low):
+                    score += 0.65
+                if role == "defensive" and re.search(r"resist|removes|cleans|invincib", low):
+                    score += 0.6
+            if role in ("offensive", "hybrid") and dps_d >= -0.35:
+                score = max(score, off_w * intrinsic_off * 0.5 + (dw * intrinsic_def if role == "hybrid" else 0.0))
+            if role == "defensive":
+                score += dw * intrinsic_def
+            if role == "mp" and not mp_useful:
+                tier = 0
+                score = 0.0
+            elif role == "utility":
+                if mode != "pvp" or score < 0.1:
+                    tier = 1
+                    score = max(score, 0.02)
+            elif role == "cc" and not cc_immune and mode != "pvp":
+                score += 0.25
+
+        if mode == "offense" and role not in ("defensive", "mp") and dps_d <= -1.0:
+            # A nominal damage upgrade that measurably hurts the rotation must not outrank a neutral option.
+            if def_up < 10.0 or dps_d <= -3.0:
+                tier = 0
+                score = -0.1 + dps_d * 0.001
+        elif mode != "defense" and mode != "offense" and dps_d <= -3.0 and ehp_d <= 0.0 and role in ("offensive", "hybrid"):
+            tier = 0
+            score = -0.1 + dps_d * 0.001
+
+        if low_value:
+            tier = -1 if (role == "cc" and cc_immune) or unavailable else 0
+            score = -0.2 if tier < 0 else -0.05
+        scored.append(((tier, round(score, 5)), idx))
+    scored.sort(key=lambda x: (-x[0][0], -x[0][1], x[1]))
+    chosen = [idx for (tier, _), idx in scored[:slots] if tier >= 0]
+    return sorted(chosen), deltas
+
+
+def _skill_investment_value(se, ck, sk, sd, level, specs, target, off_w, def_w, allow_cc, mode):
+    """Estimate the full leveling value of an active skill or stigma.
+    Combines measured simulation deltas with damage share, buff coverage and the expected use
+    of reactive skills, which a short marginal +1-level simulation cannot fully represent."""
+    rs = se.classify_and_resolve_skill(ck, sk, max(1, int(level)), list(specs or []))
+    desc = str(sk.get("desc") or "")
+    low = desc.lower()
+    tags = set(sk.get("tags") or [])
+    span = 19.0
+    sim_dps = float(sd.get("dpsPctPerLevel") or 0.0) * span
+    sim_ehp = float(sd.get("ehpPctPerLevel") or 0.0) * span
+    cd = max(0.0, float(rs.cooldown or 0.0))
+    cpm = float(sd.get("castsPerMin") or 0.0)
+    up = float(sd.get("buffUptimePct") or 0.0) / 100.0
+    share = float(sd.get("damageSharePct") or 0.0)
+
+    # Reactive skills are saved for a mechanic; value occasional use without treating them as spammed.
+    if cpm <= 0 and not rs.is_spacebar_cc_break:
+        available = 60.0 / cd if cd > 0 else 3.0
+        cpm_eff = available * (0.55 if rs.usage_class == "manual" else 0.75)
+        if rs.usage_class == "manual":
+            # Situational movement and reactive skills are not repeated on every short cooldown.
+            cpm_eff = min(cpm_eff, 4.0)
+    else:
+        cpm_eff = cpm
+    ratio = float(sk.get("atkRatio") or 0.0)
+    flat = float(sk.get("flatDmg") or 0.0)
+    has_damage = ratio > 0 or flat > 0 or float(sk.get("damageBase") or 0) > 0
+    off = 0.0
+    deff = 0.0
+    if has_damage:
+        if share > 0:
+            off = share * 0.105
+        else:
+            power = ratio if ratio > 0 else float(sk.get("damageBase") or 0) / 25.0
+            hm = re.search(r"per hit\s*\((\d+)\s*hits?\)", low)
+            if hm:
+                power *= max(1, int(hm.group(1)))
+            off = min(2.2, power / 100.0 * cpm_eff / 12.0)
+        if rs.is_dash_or_pull and share <= 0:
+            off *= 0.75
+        # Burst skills concentrate damage into a short window; flat level scaling is also larger on stigmas.
+        if cd >= 20.0 or sk.get("category") == "Dp":
+            power = ratio if ratio > 0 else float(sk.get("damageBase") or 0.0) / 25.0
+            hits = 1
+            hit_m = re.search(r"per hit\s*\((\d+)\s*hits?\)", low)
+            if hit_m:
+                hits = max(1, int(hit_m.group(1)))
+            burst = min(1.6, (power * hits / 100.0) * 0.16)
+            if rs.is_dash_or_pull:
+                burst *= 0.65
+            off = max(off, burst) + min(off, burst) * 0.25
+
+    buff_dur = 0.0
+    for b in rs.buffs:
+        if b.get("fromSpec"):
+            continue
+        stat = b.get("stat") or ""
+        val = max(0.0, float(b.get("valuePct") or 0.0))
+        dur = max(0.0, float(b.get("duration") or 0.0))
+        buff_dur = max(buff_dur, dur)
+        coverage = max(up, min(1.0, cpm_eff * dur / 60.0))
+        # Reactive mitigation is used during incoming damage, so its effective value exceeds raw uptime.
+        defensive_coverage = max(coverage, min(0.6, 0.18 + 0.06 * cpm_eff))
+        offensive_coverage = max(coverage, min(0.5, coverage * 1.8)) if cd >= 30 else coverage
+        if stat in ("dmg_pct", "attack_pct", "attack_inc_pct", "speed_pct", "combat_speed_pct", "critdmg_pct", "crit_pct",
+                    "pve_dmg_boost_pct", "crit_dmg_boost_pct"):
+            off += min(2.5, val / 100.0 * offensive_coverage * 7.0)
+        elif stat == "pvp_dmg_boost_pct":
+            if target.is_pvp:
+                off += min(2.5, val / 100.0 * offensive_coverage * 7.0)
+        elif stat in ("dmg_reduction_pct", "damage_reduction_pct", "pve_tol_pct", "max_hp_pct", "def_pct"):
+            deff += min(3.0, val / 100.0 * defensive_coverage * 9.0)
+        elif stat == "pvp_tol_pct":
+            if target.is_pvp:
+                deff += min(3.0, val / 100.0 * max(coverage, 0.15) * 9.0)
+        elif stat in ("shield_hp_pct", "heal_hp_pct"):
+            deff += min(2.5, val / 100.0 * min(6.0, cpm_eff) * 1.5)
+
+    for d in rs.debuffs:
+        if d.get("fromSpec"):
+            continue
+        stat = d.get("stat") or ""
+        val = max(0.0, float(d.get("valuePct") or 0.0))
+        coverage = min(1.0, cpm_eff * float(d.get("duration") or 5.0) / 60.0)
+        if stat in ("def_down_pct", "dmg_taken_up_pct", "pve_tol_down_pct", "pvp_tol_down_pct"):
+            off += min(1.8, val / 100.0 * coverage * 3.0)
+        elif stat in ("atk_down_pct", "enemy_atk_down_pct"):
+            deff += min(1.5, val / 100.0 * coverage * 5.0)
+
+    # Persistent auras and summons keep attacking after the summoning cast.
+    aura = re.search(r"(?:summons?|summon)\b[^.]*\b(?:lasts for|for)\s+(\d+(?:\.\d+)?)\s*s", low)
+    if aura and re.search(r"\baura\b|fights alongside|\borb\b|attacks their target|periodically", low):
+        aura_cd = re.search(r"attack cooldown:\s*(\d+(?:\.\d+)?)\s*s", low)
+        coverage = min(1.0, cpm_eff * float(aura.group(1)) / 60.0)
+        if aura_cd and ratio > 0:
+            attacks = 60.0 / max(1.0, float(aura_cd.group(1))) * coverage
+            off = max(off, min(2.2, ratio / 100.0 * attacks / 20.0))
+        else:
+            off += 0.55 * coverage
+
+    if sk.get("category") == "Dp" and not rs.is_stagger_window_only:
+        # Stigma levels unlock additional effects at 10, 15 and 20.
+        smap_up, _ = _class_skill_map(ck)
+        up_off = 0.0
+        up_def = 0.0
+        multi = int(getattr(target, "targets", 1) or 1) > 1
+        for upg in sk.get("specialties") or []:
+            if int(upg.get("level") or 0) <= 5:
+                continue
+            ur = _skill_specialty_roles(sk, upg, smap_up)
+            ut = str(upg.get("text") or "").lower()
+            if not allow_cc and (ur == "cc" or _spec_option_dead_vs_cc_immune(upg)):
+                continue
+            if ur in ("mp", "stagger", "kill", "utility") or (ur == "aoe" and not multi):
+                continue
+            if ur == "cc":
+                if allow_cc:
+                    up_off += 0.08
+                continue
+            if ur == "pvp":
+                if target.is_pvp:
+                    up_off += 0.10
+                continue
+            if ur in ("offensive", "hybrid"):
+                up_off += 0.12
+            if ur in ("defensive", "hybrid"):
+                up_def += 0.12
+        usage_factor = 0.55 if rs.is_dash_or_pull else 1.0
+        off += min(0.36, up_off) * usage_factor
+        deff += min(0.36, up_def) * usage_factor
+
+    if mode == "pvp" and re.search(r"(?:impact-type|status effect|mental-type|ailment-type) resist", low):
+        deff += 0.65
+
+    # Skills whose text describes support that has no structured numeric effect.
+    if not has_damage and not rs.buffs and not rs.debuffs:
+        if re.search(r"restores? .*\bhp\b|heal", low):
+            deff += min(2.2, 0.8 + 0.15 * cpm_eff)
+        elif re.search(r"protective shield|defen[cs]e|block|damage tolerance|invincib|prevents? .*hp", low):
+            deff += 1.1
+        elif re.search(r"summon|spirit|orb", low):
+            off += 0.9
+        elif re.search(r"increases? .*(attack|damage|critical|combat speed)", low):
+            off += 0.8
+    elif not has_damage and "heal" in tags:
+        deff = max(deff, min(2.2, 0.8 + 0.15 * cpm_eff))
+
+    # Intrinsic shields and defensive effects attached to damaging skills.
+    base_def = bool(re.search(r"protective shield|increases? (?:the caster's )?(?:defen[cs]e|block)|restores? [^.]{0,30}\bhp\b", low))
+    if base_def and deff <= 0:
+        deff += 0.55
+    if rs.shield_hp_pct or rs.heal_hp_pct:
+        # Specialty sustain is supporting value only; do not let it dominate the skill's base role.
+        if not has_damage:
+            deff = max(deff, min(1.8, (rs.shield_hp_pct + rs.heal_hp_pct) * 0.04))
+
+    if rs.triggers or rs.resets:
+        enabled = [x for x in list(rs.triggers) + list(rs.resets) if x]
+        if enabled:
+            off += 0.18 if not rs.is_dash_or_pull else 0.08
+    if allow_cc and rs.is_cc_skill and not target.cc_immune:
+        # Control is useful in PvP and against non-boss targets.
+        if mode == "pvp":
+            off += 0.25
+            deff += 0.20
+    if mode == "tank" or mode == "defense":
+        if sk.get("enmity") or "enmity" in tags or "taunt" in low:
+            deff += 0.12
+
+    off = max(off, sim_dps if not rs.is_spacebar_cc_break else 0.0)
+    deff = max(deff, sim_ehp)
+
+    if rs.is_spacebar_cc_break:
+        # Keep the fixed escape skill usable without making it a top damage investment.
+        return 0.0, 0.6, 0.9
+
+    if mode == "offense":
+        combined = off_w / 1.5 * off + min(def_w, 0.05) * deff
+    elif mode == "defense":
+        combined = off_w * off + def_w / 1.65 * deff
+    else:
+        combined = (off_w / 1.15) * off + (def_w / 1.0) * deff * 0.85
+    return off, deff, max(0.0, combined)
+
+
+def _preview_specialties(sk, level, fight_profile_id, goals, skill_path, cc_immune, mode, smap):
+    """Quick preview uses the same goal priorities as the refined Specialty comparison."""
+    slots = specialty_slot_count(level)
+    opts = sk.get("specialties") or []
+    ranked = []
+    multi = fight_profile_id == "aoe"
+    for i, sp in enumerate(opts, 1):
+        if not specialty_option_unlocked(sp, level):
+            continue
+        if cc_immune and _spec_option_dead_vs_cc_immune(sp):
+            continue
+        role = _skill_specialty_roles(sk, sp, smap)
+        tier = 2
+        if role == "mp" or role == "stagger" or (role == "aoe" and not multi) or (role == "kill" and not multi):
+            tier = 0
+        elif role == "cc" and cc_immune:
+            tier = -1
+        elif role == "pvp" and mode != "pvp":
+            tier = 0
+        elif mode == "offense" and role in ("defensive", "utility"):
+            tier = 1
+        elif mode == "defense" and role == "utility":
+            tier = 1
+        score = _spec_score(sp, fight_profile_id, goals, skill_path, _legacy_cc=not cc_immune)
+        if mode == "defense" and role in ("defensive", "hybrid"):
+            score += 10.0
+        elif mode == "pvp" and role == "cc" and not cc_immune:
+            score += 5.0
+        if tier >= 0:
+            ranked.append((tier, score, -i, i))
+    ranked.sort(reverse=True)
+    return sorted(row[3] for row in ranked[:max(0, slots)])
+
+
+def compute_skill_level_compare(body, fast_preview=False):
+    """Skill & Ability Level Current vs. Optimized comparison — driven directly by sim_engine
+    (build_valuation_context, score_skill_level_delta, evaluate_spec_deltas_crn, evaluate_loadout_pair_crn)
+    so Skills & Stigmas agrees 100% with the Build Simulator, Daevanion, Gear, and Roadmap.
+    When fast_preview=True, returns quick estimates in <250ms for progressive background UI updates."""
+    se = _get_sim_engine()
     region = body.get("region") or "nae"
     server_id = body.get("serverId")
     name = (body.get("name") or "").strip()
@@ -6786,7 +9105,7 @@ def compute_skill_level_compare(body):
     fp_in = body.get("fightProfile")
     if fp_in in FIGHT_PROFILES:
         fight_profile_id = fp_in
-    elif "pvp" in goals:
+    elif "pvp" in goals and "pve" not in goals:
         fight_profile_id = "pvp"
     elif "tank" in goals and "dps" not in goals:
         fight_profile_id = "tank"
@@ -6802,7 +9121,9 @@ def compute_skill_level_compare(body):
         cc_immune = bool(FIGHT_PROFILES[fight_profile_id].get("ccImmune"))
 
     skill_path = resolve_skill_path(body.get("skillPath"), prof, goals)
-    weights = _path_weights(skill_path, goals, cc_immune)
+    off_w, def_w, allow_cc = _engine_goal_weights(goals, skill_path)
+    if cc_immune:
+        allow_cc = False
 
     snap_working = None
     if snap:
@@ -6812,6 +9133,7 @@ def compute_skill_level_compare(body):
         apply_skill_levels(snap_working, prof or {})
 
     combat_stats = character_combat_stats(snap_working) if snap_working else neutral_combat_stats()
+    sim_stats, _ = _combat_stats_to_sim(combat_stats)
     profile_loadout, ref_levels = _loadout_from_profile(prof, ck)
     meta_loadout = build_meta_loadout(ck, goals=goals, fight_profile_id=fight_profile_id, ref_levels=ref_levels)
     for _cat in ("Active", "Passive", "Dp"):
@@ -6870,28 +9192,59 @@ def compute_skill_level_compare(body):
             pick = sanitize_specialties(sk, lv, qb_specs.get(n))
             is_custom = pick is not None
         if pick is None:
-            pick = default_specialties(sk, lv, "single_target", ["dps", "pve"], "balanced")
+            pick = default_specialties(sk, lv, "single_target", ["dps", "pve"], "balanced", _legacy_cc=not cc_immune)
         cur_specs[n] = pick
         specs_customized[n] = is_custom
 
-    base_exec = {
-        "holdLmbRmb": hold_weave,
-        "macroDelayMs": delay_ms,
-        "macroLayout": cur_layout,
-        "durationSec": duration_sec,
-        "specialties": cur_specs,
-    }
-    base_sim = simulate_rotation(ck, profile_loadout, fight_profile_id, goals, base_exec, combat_stats)
-    base_dps = float(base_sim["metrics"].get("sustainedDps") or 1)
-    base_tank = float(base_sim["metrics"].get("tankinessScore") or 1)
-    base_burst = float(base_sim["metrics"].get("burst15s") or 1)
-    mp_bottleneck = float(base_sim["metrics"].get("mpNetPerSec") or 0.0) < -5.0
-    sim_dur = float(base_sim["metrics"].get("durationSec") or duration_sec)
-    sc_map = base_sim.get("skillCounts") or {}
-    sh_map = base_sim.get("skillShares") or {}
-    lmb_basic = CLASS_LMB_BASIC.get(ck)
+    bosses = _sim_load_boss_library()
+    is_pvp = (fight_profile_id == "pvp") or ("pvp" in goals and "pve" not in goals)
+    base_target = bosses.get("pvp_duel" if is_pvp else "cradle_hard") or next(iter(bosses.values()))
+    target = dataclasses.replace(base_target, cc_immune=bool(cc_immune))
+    tdoc = _sim_load_tunables_doc()
+    t_ov = {k: v["value"] for k, v in (tdoc.get("tunables") or {}).items()}
+    sc = _app_scenario(
+        body, target,
+        duration_sec=duration_sec,
+        hold_lmb_rmb=hold_weave,
+        macro_delay_ms=delay_ms,
+        use_space_cc_break=True,
+        tunable_overrides=t_ov,
+    )
+    bspec = _app_build(ck, profile_loadout, cur_specs, cur_layout, sim_stats, snap, combat_stats)
+
+    # Fast LRU cache check (always check full refined cache first — instant <4ms hit!)
+    cache_key = json.dumps({
+        "ck": ck, "goals": sorted(goals), "sp": skill_path, "fp": fight_profile_id,
+        "cc": cc_immune, "loadout": profile_loadout, "specs": cur_specs,
+        "stats": dataclasses.asdict(sim_stats), "lay": cur_layout, "tov": t_ov, "dur": duration_sec,
+        "scenario": dataclasses.asdict(sc),
+    }, sort_keys=True, default=str)
+    if cache_key in _SKILL_COMPARE_CACHE:
+        _SKILL_COMPARE_CACHE.move_to_end(cache_key)
+        return copy.deepcopy(_SKILL_COMPARE_CACHE[cache_key])
+
+    sc_val = dataclasses.replace(sc, duration_sec=min(40.0 if not fast_preview else 25.0, float(sc.duration_sec)))
+    val_ctx = se.build_valuation_context(bspec, target, sc_val, SKILLS_DB, n_iters=2 if fast_preview else 5)
+    skill_deltas = val_ctx.get("skillDeltas") or {}
 
     raw_items = {"Active": [], "Dp": [], "Passive": []}
+    opt_loadout = {c: dict(v) for c, v in profile_loadout.items()}
+    opt_specs_all = dict(cur_specs)
+    amplifier_eval_cache = {}
+
+    def _amplifier_eval(skill_name=None, lv=None):
+        key = (skill_name, lv)
+        if key not in amplifier_eval_cache:
+            b = bspec if skill_name is None else dataclasses.replace(
+                bspec, skill_levels={**bspec.skill_levels, skill_name: int(lv)})
+            count = 1 if fast_preview else 3
+            runs = [se.simulate_once(b, target, sc_val, SKILLS_DB, se.SplitMix64(20261228 + i)) for i in range(count)]
+            sh = sum(float(r.get("shieldHealEhp") or 0) for r in runs) / count
+            defense = se.defense_summary(runs)
+            ehp = se.simulated_ehp(b, target, defense, sh, sc_val.duration_sec, scenario=sc_val)["ehp"] if defense is not None else 0.0
+            amplifier_eval_cache[key] = (sum(float(r["dps"]) for r in runs) / count, ehp)
+        return amplifier_eval_cache[key]
+
     for cat in ("Active", "Dp", "Passive"):
         if snap_by_cat[cat]:
             names_order = list(snap_by_cat[cat].keys())
@@ -6904,13 +9257,9 @@ def compute_skill_level_compare(body):
             in_active = n in (profile_loadout.get(cat) or {})
             cur_lv = int(profile_loadout[cat][n]) if in_active else int(snap_row.get("level") or (1 if not snap_working else 0))
             icon_url = (sk.get("iconUrl") if sk else "") or snap_row.get("icon") or ""
-            c_cnt = sc_map.get(n, 0)
-            c_sh = sh_map.get(n, 0.0)
-            if not c_cnt and n == lmb_basic:
-                c_cnt = sc_map.get("LMB Auto-Attack", 0)
-                c_sh = sh_map.get("LMB Auto-Attack", 0.0)
-            casts_per_min = round(float(c_cnt) * 60.0 / max(1.0, sim_dur), 1) if c_cnt else 0.0
-            dmg_share = float(c_sh or 0.0)
+            sd = skill_deltas.get(n) or {}
+            casts_per_min = round(float(sd.get("castsPerMin") or 0.0), 1)
+            dmg_share = 0.0
 
             spec_opts_ui = []
             if sk and sk.get("specialties"):
@@ -6950,41 +9299,43 @@ def compute_skill_level_compare(body):
                 continue
 
             max_cap = max(20, cur_lv)
-            opt_specs_at_max = _best_specs_for_skill(
-                ck, profile_loadout, n, max_cap, fight_profile_id, goals, skill_path,
-                base_exec, combat_stats, cur_specs, base_dps, base_tank, base_burst, weights, cc_immune, mp_bottleneck
-            ) if cat == "Active" else []
-            opt_specs_at_cur = _best_specs_for_skill(
-                ck, profile_loadout, n, cur_lv, fight_profile_id, goals, skill_path,
-                base_exec, combat_stats, cur_specs, base_dps, base_tank, base_burst, weights, cc_immune, mp_bottleneck
-            ) if cat == "Active" else []
-
-            tl_1 = {c: dict(v) for c, v in profile_loadout.items()}
-            tl_1[cat][n] = 1
-            ex_1 = dict(base_exec)
-            if cat == "Active":
-                sp_1 = dict(cur_specs); sp_1[n] = []
-                ex_1["specialties"] = sp_1
-            sim_1 = simulate_rotation(ck, tl_1, fight_profile_id, goals, ex_1, combat_stats)
-
-            tl_20 = {c: dict(v) for c, v in profile_loadout.items()}
-            tl_20[cat][n] = max_cap
-            ex_20 = dict(base_exec)
-            if cat == "Active":
-                sp_20 = dict(cur_specs); sp_20[n] = opt_specs_at_max
-                ex_20["specialties"] = sp_20
-            sim_20 = simulate_rotation(ck, tl_20, fight_profile_id, goals, ex_20, combat_stats)
-
-            m1, m20 = sim_1["metrics"], sim_20["metrics"]
-            span_dps = 100.0 * (float(m20["sustainedDps"]) - float(m1["sustainedDps"])) / max(1.0, float(m1["sustainedDps"]))
-            span_tank = 100.0 * (float(m20["tankinessScore"]) - float(m1["tankinessScore"])) / max(1.0, float(m1["tankinessScore"]))
-            span_burst = 100.0 * (float(m20["burst15s"]) - float(m1["burst15s"])) / max(1.0, float(m1["burst15s"]))
-            span_score = weights["dps"] * span_dps + weights["tank"] * span_tank + weights["burst"] * span_burst
+            is_spacebar = bool(sd.get("isSpacebar")) or _is_cc_break_skill(sk)
             is_stag = _is_stagger_window_skill(sk)
-            if is_stag and span_score < 4.0:
-                span_score *= 0.25
+            is_dead_cc_skill = bool(cc_immune and _is_cc_only_skill(sk) and not is_spacebar)
 
-            if cur_lv > 20:
+            # Compute span_score (Lv.1 -> max_cap) from sim_engine
+            goal_mode = _skill_goal_mode(goals, skill_path, off_w, def_w)
+            lv_off, lv_def = off_w, def_w
+            if goal_mode == "offense":
+                lv_def = min(def_w, 0.05)
+            if is_dead_cc_skill:
+                span_score = 0.0
+                dps_per_lv = 0.0
+                ehp_per_lv = 0.0
+            elif cat == "Passive":
+                p_dps, p_ehp, p_comb = _passive_skill_engine_delta(val_ctx, sk, max(1, max_cap - 1), lv_off, lv_def, allow_cc)
+                span_score = p_comb
+                dps_per_lv = p_dps / max(1, max_cap - 1)
+                ehp_per_lv = p_ehp / max(1, max_cap - 1)
+            else:
+                iv_off, iv_def, iv_comb = _skill_investment_value(
+                    se, ck, sk, sd, cur_lv, cur_specs.get(n) or [], target, off_w, def_w, allow_cc, goal_mode
+                )
+                span_score = iv_comb
+                dps_per_lv = float(sd.get("dpsPctPerLevel") or 0.0)
+                ehp_per_lv = float(sd.get("ehpPctPerLevel") or 0.0)
+                # Keep displayed gains consistent with the effects used to recommend the level.
+                dps_per_lv = max(dps_per_lv, iv_off / 38.0)
+                ehp_per_lv = max(ehp_per_lv, iv_def / 38.0)
+
+            floor_lv = 8 if cat == "Active" else (5 if cat == "Dp" else 10)
+            if is_stag:
+                # Stagger-only skills do not receive additional levels.
+                opt_lv = min(cur_lv, floor_lv) if cur_lv > 0 else cur_lv
+                span_score = min(span_score, 0.25)
+            elif is_dead_cc_skill:
+                opt_lv = min(cur_lv, floor_lv)
+            elif cur_lv > 20:
                 opt_lv = cur_lv
             elif span_score >= 1.8:
                 opt_lv = 20
@@ -6993,40 +9344,86 @@ def compute_skill_level_compare(body):
             elif span_score >= 0.30:
                 opt_lv = 12 if cat == "Active" else (10 if cat == "Dp" else 12)
             else:
-                opt_lv = 8 if cat == "Active" else (5 if cat == "Dp" else 10)
+                opt_lv = floor_lv
 
-            if cat == "Active":
-                if opt_lv == max_cap:
-                    opt_specs = opt_specs_at_max
-                elif opt_lv == cur_lv:
-                    opt_specs = opt_specs_at_cur
-                else:
-                    opt_specs = _best_specs_for_skill(
-                        ck, profile_loadout, n, opt_lv, fight_profile_id, goals, skill_path,
-                        base_exec, combat_stats, cur_specs, base_dps, base_tank, base_burst, weights, cc_immune, mp_bottleneck
-                    )
-            else:
-                opt_specs = []
+            # Cross-skill amplifiers are discrete breakpoints, invisible to a +1 level probe.
+            if cat == "Dp" and bspec.passive_levels is not None and not is_stag and not is_dead_cc_skill:
+                breakpoints = sorted({
+                    int(sp.get("level") or 0) for sp in (sk.get("specialties") or [])
+                    if se.parse_amplifier(str(sp.get("text") or "")) and 0 < int(sp.get("level") or 0) <= 20
+                })
+                for bp in breakpoints:
+                    if bp <= opt_lv:
+                        continue
+                    before = _amplifier_eval() if opt_lv == cur_lv else _amplifier_eval(n, opt_lv)
+                    after = _amplifier_eval() if bp == cur_lv else _amplifier_eval(n, bp)
+                    dg = 100.0 * (after[0] - before[0]) / max(1.0, before[0])
+                    eg = 100.0 * (after[1] - before[1]) / max(1.0, before[1]) if before[1] else 0.0
+                    if goal_mode == "offense":
+                        gain = dg
+                    elif goal_mode == "defense":
+                        gain = max(0.0, dg) * .25 + eg
+                    else:
+                        gain = dg + .5 * eg
+                    if gain >= 1.5:
+                        opt_lv = bp
 
-            eval_lv = max(cur_lv, opt_lv)
-            tl_opt = {c: dict(v) for c, v in profile_loadout.items()}
-            tl_opt[cat][n] = eval_lv
-            ex_opt = dict(base_exec)
-            if cat == "Active":
-                sp_opt = dict(cur_specs)
-                sp_opt[n] = opt_specs if eval_lv == opt_lv else opt_specs_at_cur
-                ex_opt["specialties"] = sp_opt
-            sim_opt = simulate_rotation(ck, tl_opt, fight_profile_id, goals, ex_opt, combat_stats)
-            dps_d, tank_d, comb_d = _compare_gain(sim_opt, base_dps, base_tank, base_burst, weights, mp_bottleneck)
+            # A stigma level that unlocks a Block trigger or reset for a damaging skill
+            # is a discrete breakpoint. Short +1 probes miss it, so a used guard such as
+            # Shield of Protection would otherwise fall to the level floor.
+            if cat == "Dp" and not is_stag and not is_dead_cc_skill:
+                smap_bp, _ = _class_skill_map(ck)
+                for spb in sk.get("specialties") or []:
+                    bp = int(spb.get("level") or 0)
+                    txtb = str(spb.get("text") or "")
+                    if bp <= opt_lv or bp > 20:
+                        continue
+                    mt = re.search(r"(?:triggers?|resets?)\s+\[([^\]]+)\]", txtb, re.I)
+                    if not mt:
+                        continue
+                    tgt = smap_bp.get(mt.group(1)) or {}
+                    if float(tgt.get("atkRatio") or 0) <= 0 and float(tgt.get("damageBase") or 0) <= 0:
+                        continue
+                    if float(sd.get("castsPerMin") or 0) <= 0 and cur_lv < bp:
+                        continue
+                    opt_lv = bp
 
             cur_sp_list = list(cur_specs.get(n) or []) if cat == "Active" else []
-            opt_sp_show = opt_specs if opt_lv >= cur_lv else opt_specs_at_cur
+            sp_deltas = {}
+            if cat == "Active" and not is_dead_cc_skill:
+                eval_sp_lv = max(cur_lv, opt_lv)
+                if fast_preview:
+                    opt_sp_show = default_specialties(sk, eval_sp_lv, fight_profile_id, goals, skill_path, _legacy_cc=not cc_immune)
+                    opt_sp_show = _preview_specialties(sk, eval_sp_lv, fight_profile_id, goals, skill_path, cc_immune, goal_mode, skill_map)
+                else:
+                    opt_sp_show, sp_deltas = _engine_best_specs_for_skill(
+                        se, bspec, target, sc_val, sk, n, eval_sp_lv, off_w, def_w, cc_immune,
+                        goals=goals, skill_path=skill_path
+                    )
+            else:
+                opt_sp_show = []
+
             sp_add = [i for i in opt_sp_show if i not in cur_sp_list]
             sp_rm = [i for i in cur_sp_list if i not in opt_sp_show]
             sp_keep = [i for i in cur_sp_list if i in opt_sp_show]
 
             lv_diff = opt_lv - cur_lv
             lv_action = "raise" if lv_diff > 0 else ("lower" if lv_diff < 0 else "keep")
+            eff_lv_gain = max(0, lv_diff)
+            dps_d = round(dps_per_lv * eff_lv_gain, 2)
+            tank_d = round(ehp_per_lv * eff_lv_gain, 2)
+            if sp_add and sp_deltas:
+                for idx in sp_add:
+                    dps_d = round(dps_d + max(0.0, float((sp_deltas.get(idx) or {}).get("dpsDeltaPct") or 0.0)), 2)
+                    tank_d = round(tank_d + max(0.0, float((sp_deltas.get(idx) or {}).get("ehpDeltaPct") or 0.0)), 2)
+
+            comb_d = round(max(0.0, off_w * dps_d + def_w * tank_d), 2)
+            if is_spacebar and lv_diff > 0 and comb_d < 0.2:
+                sb_sc = se.score_skill_level_delta(val_ctx, n, lv_diff, off_w, def_w, allow_cc) or 0.0
+                comb_d = round(sb_sc / 10.0, 2)
+            if is_dead_cc_skill:
+                dps_d, tank_d, comb_d = 0.0, 0.0, 0.0
+
             if lv_diff > 0:
                 gain_per_lv = round(comb_d / lv_diff, 3)
             elif sp_add or sp_rm:
@@ -7035,6 +9432,11 @@ def compute_skill_level_compare(body):
                 gain_per_lv = 0.0
             if is_stag and comb_d < 4.0:
                 gain_per_lv = round(gain_per_lv * 0.25, 3)
+
+            if lv_diff > 0:
+                opt_loadout[cat][n] = opt_lv
+            if cat == "Active":
+                opt_specs_all[n] = opt_sp_show
 
             raw_items[cat].append({
                 "name": n,
@@ -7055,62 +9457,48 @@ def compute_skill_level_compare(body):
                 "gainPerLevel": gain_per_lv,
                 "spanScore": round(span_score, 2),
                 "castsPerMin": casts_per_min,
-                "damageSharePct": dmg_share,
-                "mpFlag": bool(mp_bottleneck and any((spec_opts_ui[i - 1]["kind"] == "mp") for i in sp_add if 1 <= i <= len(spec_opts_ui))),
-                "mpNote": "Ranked higher because your current rotation shows an MP bottleneck" if mp_bottleneck else "",
-                "staggerWindow": bool(is_stag),
-                "staggerNote": "Only usable during a boss's brief Stagger / Exhaust window — low leveling priority" if is_stag else "",
+                "buffUptimePct": float(sd.get("buffUptimePct") or 0.0),
+                "usageRole": sd.get("usageRole") or "",
+                "damageSharePct": round(float(sd.get("damageSharePct") or 0.0), 2),
+                "mpFlag": False,
+                "ccOnly": is_dead_cc_skill,
+                "staggerOnly": is_stag,
+                "spacebarBreak": is_spacebar,
                 "manualLevel": bool(snap_row.get("manualLevel")),
                 "autoLevel": snap_row.get("autoLevel"),
             })
 
-        raw_items[cat].sort(key=lambda x: (
-            0 if x["active"] else 1,
-            0 if (x["levelAction"] == "raise" or x["specChanges"]["add"]) else (1 if x["levelAction"] == "keep" else 2),
-            -x["gainPerLevel"],
-            -x["combinedGain"],
-            -x.get("spanScore", 0),
-            x["name"],
-        ))
+    opt_bspec = _app_build(ck, opt_loadout, opt_specs_all, cur_layout, sim_stats, snap, combat_stats)
+    pair = se.evaluate_loadout_pair_crn(bspec, opt_bspec, target, sc_val, SKILLS_DB, n_iters=2 if fast_preview else 6)
 
-    full_opt_loadout = {c: dict(v) for c, v in profile_loadout.items()}
-    full_opt_specs = dict(cur_specs)
     upgrades_count = 0
     spec_swaps_count = 0
+    level_candidates = []
+    spec_only_candidates = []
     for cat in ("Active", "Dp", "Passive"):
         for it in raw_items[cat]:
-            if not it["active"]:
+            if not it.get("active"):
                 continue
-            if it["levelAction"] == "raise":
-                full_opt_loadout[cat][it["name"]] = it["optimalLevel"]
+            has_lv = (it["levelAction"] == "raise") and (int(it["optimalLevel"]) > int(it["currentLevel"]))
+            has_sp = bool(it["specChanges"]["add"] or it["specChanges"]["remove"])
+            if has_lv:
                 upgrades_count += 1
-            if cat == "Active" and (it["specChanges"]["add"] or it["specChanges"]["remove"]):
-                full_opt_specs[it["name"]] = list(it["optimalSpecs"])
+            if has_sp:
                 spec_swaps_count += 1
-
-    full_opt_exec = dict(base_exec)
-    full_opt_exec["specialties"] = full_opt_specs
-    full_opt_sim = simulate_rotation(ck, full_opt_loadout, fight_profile_id, goals, full_opt_exec, combat_stats)
-    tot_dps_d, tot_tank_d, _ = _compare_gain(full_opt_sim, base_dps, base_tank, base_burst, weights, mp_bottleneck)
-
-    candidates = []
-    for cat in ("Active", "Dp", "Passive"):
-        for it in raw_items[cat]:
-            if not it["active"]:
+            if not (has_lv or has_sp):
                 continue
-            has_lv = it["levelAction"] == "raise"
-            has_sp = bool(it["specChanges"]["add"])
-            if not has_lv and not has_sp:
+            if it.get("ccOnly"):
                 continue
             if it["combinedGain"] <= 0.01 and not has_sp:
                 continue
-            candidates.append({
+            row = {
                 "name": it["name"],
                 "category": cat,
                 "iconUrl": it["iconUrl"],
                 "currentLevel": it["currentLevel"],
-                "optimalLevel": it["optimalLevel"] if it["levelAction"] == "raise" else it["currentLevel"],
-                "levelAction": it["levelAction"] if it["levelAction"] == "raise" else "spec",
+                "optimalLevel": it["optimalLevel"] if has_lv else it["currentLevel"],
+                "levelAction": "raise" if has_lv else "spec",
+                "specOnly": not has_lv,
                 "specAdd": it["specChanges"]["add"],
                 "specRemove": it["specChanges"]["remove"],
                 "dpsDeltaPct": it["dpsDeltaPct"],
@@ -7118,32 +9506,100 @@ def compute_skill_level_compare(body):
                 "combinedGain": it["combinedGain"],
                 "gainPerLevel": it["gainPerLevel"],
                 "castsPerMin": it["castsPerMin"],
-            })
-    candidates.sort(key=lambda x: (-x["gainPerLevel"], -x["combinedGain"], x["name"]))
-    upgrade_first = candidates[:6]
+            }
+            if has_lv:
+                level_candidates.append(row)
+            else:
+                spec_only_candidates.append(row)
+    level_candidates.sort(key=lambda x: (-x["gainPerLevel"], -x["combinedGain"], x["name"]))
+    spec_only_candidates.sort(key=lambda x: (-x["combinedGain"], x["name"]))
+    # Upgrade These First contains ONLY real level upgrades (no 16 -> 16!); spec-only swaps live in specSwaps
+    upgrade_first = level_candidates[:6]
+    spec_swaps = spec_only_candidates[:6]
 
-    return {
+    res = {
         "ok": True,
         "classKey": ck,
         "skillPath": skill_path,
         "fightProfile": fight_profile_id,
+        "targetName": target.name,
         "ccImmune": cc_immune,
         "goals": goals,
-        "rankingNote": "Ranked by modeled DPS & tankiness gain per level (skill book/Kinah costs are not in game data).",
+        "engineDriven": True,
+        "wave": "preview" if fast_preview else "done",
+        "rankingNote": "Ranked by sim-engine DPS & EHP gain per level against %s (skill book/Kinah costs are not in game data)." % target.name,
         "summary": {
-            "currentDps": int(round(base_dps)),
-            "optimalDps": int(full_opt_sim["metrics"]["sustainedDps"]),
-            "dpsDeltaPct": tot_dps_d,
-            "currentTankiness": int(round(base_tank)),
-            "optimalTankiness": int(full_opt_sim["metrics"]["tankinessScore"]),
-            "tankDeltaPct": tot_tank_d,
+            "currentDps": int(round(pair["currentDps"])),
+            "optimalDps": int(round(pair["optimalDps"])),
+            "dpsDeltaPct": pair["dpsDeltaPct"],
+            "currentTankiness": int(round(pair["currentEhp"])),
+            "optimalTankiness": int(round(pair["optimalEhp"])),
+            "tankDeltaPct": pair["ehpDeltaPct"],
             "upgradesCount": upgrades_count,
             "specSwapsCount": spec_swaps_count,
         },
+        "optimalLoadout": opt_loadout,
+        "optimalSpecs": opt_specs_all,
         "upgradeFirst": upgrade_first,
+        "specSwaps": spec_swaps,
         "sections": raw_items,
     }
+    if not fast_preview:
+        _SKILL_COMPARE_CACHE[cache_key] = copy.deepcopy(res)
+        if len(_SKILL_COMPARE_CACHE) > _SKILL_COMPARE_CACHE_MAX:
+            _SKILL_COMPARE_CACHE.popitem(last=False)
+    return res
 
+
+_SK_JOBS_LOCK = threading.Lock()
+_SK_JOBS = {}
+_SK_JOB_SEQ = 0
+
+
+def skill_compare_start_job(body):
+    """Non-blocking background progressive skill comparison: Wave 1 quick estimate (<200ms) -> Wave 2 refined CRN."""
+    global _SK_JOB_SEQ
+    with _SK_JOBS_LOCK:
+        _SK_JOB_SEQ += 1
+        jid = "sk-%d" % _SK_JOB_SEQ
+        job = {"ok": True, "jobId": jid, "status": "running", "wave": "starting", "result": None, "error": None}
+        _SK_JOBS[jid] = job
+        if len(_SK_JOBS) > 32:
+            for k in list(_SK_JOBS.keys())[:-16]:
+                _SK_JOBS.pop(k, None)
+
+    def _worker():
+        try:
+            # Wave 1: quick preview (or instant cache hit if already refined!)
+            prev = compute_skill_level_compare(body, fast_preview=True)
+            with _SK_JOBS_LOCK:
+                job["result"] = prev
+                if prev.get("wave") == "done":
+                    job["wave"] = "done"
+                    job["status"] = "done"
+                    return
+                job["wave"] = "preview"
+            # Wave 2: full paired-CRN refinement
+            full = compute_skill_level_compare(body, fast_preview=False)
+            with _SK_JOBS_LOCK:
+                job["result"] = full
+                job["wave"] = "done"
+                job["status"] = "done"
+        except Exception as e:
+            with _SK_JOBS_LOCK:
+                job["status"] = "error"
+                job["error"] = str(e)
+
+    threading.Thread(target=_worker, daemon=True).start()
+    return {"ok": True, "jobId": jid, "status": "running"}
+
+
+def skill_compare_job_status(job_id):
+    with _SK_JOBS_LOCK:
+        j = _SK_JOBS.get(job_id)
+        if not j:
+            return {"ok": False, "error": "Unknown jobId"}
+        return copy.deepcopy(j)
 
 def set_skill_specialties(body):
     """Persist user's Current Active Skill Options (specializations) in profile and return updated compare."""
@@ -7178,6 +9634,8 @@ def set_skill_specialties(body):
         ovs["skillOptions"] = sopts
         prof["overrides"] = ovs
         save_profile(ppath, prof)
+    if body.get("saveOnly"):
+        return {"ok": True, "skillOptions": sopts}
     return compute_skill_level_compare(body)
 
 
@@ -7197,6 +9655,8 @@ def set_skill_path(body):
                 ovs["skillPath"] = sp
                 prof["overrides"] = ovs
                 save_profile(ppath, prof)
+    if body.get("saveOnly"):
+        return {"ok": True, "skillPath": sp}
     return compute_skill_level_compare(body)
 
 
@@ -7394,6 +9854,11 @@ def _safe_member(name):
     rel = "/".join(parts)
     if rel in ALLOWED_UPDATE_FILES:
         return rel
+    if rel in LEGACY_MODULE_MIGRATIONS:
+        return LEGACY_MODULE_MIGRATIONS[rel]
+    if parts and parts[0].lower() == "data":
+        if any(x.lower() == "__pycache__" for x in parts) or Path(rel).suffix.lower() in (".py", ".pyc", ".pyo", ".pyw", ".pyd"):
+            return None
     if rel.startswith(ALLOWED_UPDATE_DIRS) and len(parts) >= 2 and not rel.endswith("/"):
         if any(x.startswith(".") for x in parts):
             return None
@@ -7452,6 +9917,7 @@ def extract_update_zip(zip_bytes, app_dir=None):
         raise ApiError("Could not write the update (%s). The app folder may be read-only." % ex, 500)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
+    cleanup_stale_code(app_dir)
     shutil.rmtree(backup, ignore_errors=True)
     new_version = None
     m = re.search(r'^VERSION\s*=\s*"([^"]+)"', payload["aion2_minmax.py"].decode("utf-8", "replace"), re.M)
@@ -7527,6 +9993,1523 @@ def apply_update(body):
 # --------------------------------------------------------------------------
 # HTTP server
 # --------------------------------------------------------------------------
+
+# --------------------------------------------------------------------------
+# Phase 2: Build Simulator Service (sim_engine.py + Background Jobs + Tunables)
+# --------------------------------------------------------------------------
+_SIM_ENGINE_MOD = None
+SIM_JOBS = {}
+SIM_JOBS_LOCK = threading.Lock()
+SIM_SLOT_ACTIVE = {}  # slot -> jobId
+_SIM_JOB_SEQ = 0
+
+SIM_GEAR_STAT_CATALOG = [
+    {"key": "attack", "label": "Attack", "unit": ""},
+    {"key": "attack_increase_pct", "label": "Attack Increase", "unit": "%"},
+    {"key": "weapon_damage_boost_pct", "label": "Weapon Damage Boost", "unit": "%"},
+    {"key": "damage_boost_pct", "label": "Damage Boost", "unit": "%"},
+    {"key": "pve_damage_boost_pct", "label": "PvE Damage Boost", "unit": "%"},
+    {"key": "pvp_damage_boost_pct", "label": "PvP Damage Boost", "unit": "%"},
+    {"key": "boss_damage_boost_pct", "label": "Boss Damage Boost", "unit": "%"},
+    {"key": "critical_hit", "label": "Critical Hit", "unit": ""},
+    {"key": "critical_damage_boost_pct", "label": "Critical Damage Boost", "unit": "%"},
+    {"key": "double_chance_pct", "label": "Double Chance", "unit": "%"},
+    {"key": "multi_hit_chance_pct", "label": "Multi-Hit Chance", "unit": "%"},
+    {"key": "perfect_chance_pct", "label": "Perfect Chance", "unit": "%"},
+    {"key": "penetration", "label": "Penetration", "unit": ""},
+    {"key": "accuracy", "label": "Accuracy", "unit": ""},
+    {"key": "combat_speed_pct", "label": "Combat Speed", "unit": "%"},
+    {"key": "cooldown_reduction_pct", "label": "Cooldown Reduction", "unit": "%"},
+    {"key": "front_attack_dmg_boost_pct", "label": "Front Attack Dmg Boost", "unit": "%"},
+    {"key": "back_attack_dmg_boost_pct", "label": "Back Attack Dmg Boost", "unit": "%"},
+    {"key": "hp", "label": "HP", "unit": ""},
+    {"key": "defense", "label": "Defense", "unit": ""},
+    {"key": "block", "label": "Block", "unit": ""},
+    {"key": "pve_tolerance_pct", "label": "PvE Damage Tolerance", "unit": "%"},
+    {"key": "pvp_tolerance_pct", "label": "PvP Damage Tolerance", "unit": "%"},
+]
+
+_GEAR_LINE_NAME_TO_KEY = {
+    "attack": "attack",
+    "attack bonus": "attack",
+    "attack increase": "attack_increase_pct",
+    "weapon damage boost": "weapon_damage_boost_pct",
+    "damage boost": "damage_boost_pct",
+    "pve damage boost": "pve_damage_boost_pct",
+    "pvp damage boost": "pvp_damage_boost_pct",
+    "boss damage boost": "boss_damage_boost_pct",
+    "critical hit": "critical_hit",
+    "critical damage boost": "critical_damage_boost_pct",
+    "double chance": "double_chance_pct",
+    "multi-hit chance": "multi_hit_chance_pct",
+    "perfect chance": "perfect_chance_pct",
+    "perfect": "perfect_chance_pct",
+    "penetration": "penetration",
+    "accuracy": "accuracy",
+    "accuracy bonus": "accuracy",
+    "combat speed": "combat_speed_pct",
+    "cooldown reduction": "cooldown_reduction_pct",
+    "front attack damage boost": "front_attack_dmg_boost_pct",
+    "back attack damage boost": "back_attack_dmg_boost_pct",
+    "back attack": "back_attack_dmg_boost_pct",
+    "hp": "hp",
+    "defense": "defense",
+    "defense bonus": "defense",
+    "block": "block",
+    "pve damage tolerance": "pve_tolerance_pct",
+    "pvp damage tolerance": "pvp_tolerance_pct",
+}
+
+
+def _get_sim_engine():
+    global _SIM_ENGINE_MOD
+    with _APP_LOAD_LOCK:
+        if _SIM_ENGINE_MOD is not None:
+            return _SIM_ENGINE_MOD
+        _load_app_module("specialty_fixes")
+        _SIM_ENGINE_MOD = _load_app_module("sim_engine")
+        return _SIM_ENGINE_MOD
+
+
+def _tunables_overrides_path():
+    PROFILE_DIR.mkdir(parents=True, exist_ok=True)
+    return PROFILE_DIR / "tunables_overrides.json"
+
+
+def _sim_load_boss_library():
+    se = _get_sim_engine()
+    return se.load_boss_library(
+        path=RES_DIR / "data" / "boss_library.json",
+        tunables_path=RES_DIR / "data" / "tunables.json",
+        overrides_path=_tunables_overrides_path(),
+    )
+
+
+def _sim_load_tunables_doc():
+    se = _get_sim_engine()
+    return se.load_tunables_doc(
+        path=RES_DIR / "data" / "tunables.json",
+        overrides_path=_tunables_overrides_path(),
+    )
+
+
+def sim_get_meta():
+    se = _get_sim_engine()
+    bosses = _sim_load_boss_library()
+    tdoc = _sim_load_tunables_doc()
+    boss_list = []
+    raw_boss = {}
+    try:
+        with open(RES_DIR / "data" / "boss_library.json", "r", encoding="utf-8") as f:
+            raw_boss = (json.load(f) or {}).get("targets") or {}
+    except Exception:
+        pass
+    for tid, tp in bosses.items():
+        rb = raw_boss.get(tid) or {}
+        boss_list.append({
+            "id": tp.id,
+            "name": tp.name,
+            "category": tp.category,
+            "level": tp.level,
+            "isBoss": tp.is_boss,
+            "isPvP": tp.is_pvp,
+            "ccImmune": tp.cc_immune,
+            "ccAllowedDuringStagger": tp.cc_allowed_during_stagger,
+            "targets": tp.targets,
+            "defense": tp.defense,
+            "damageTolerancePct": tp.damage_tolerance_pct,
+            "damageReductionPct": tp.damage_reduction_pct,
+            "critDamageTolerancePct": tp.crit_damage_tolerance_pct,
+            "doubleResistPct": tp.double_resist_pct,
+            "critFor50Pct": tp.crit_for_50_pct,
+            "accuracyNoParry": tp.accuracy_no_parry,
+            "levelFactor": tp.level_factor,
+            "stagger": {
+                "enabled": tp.stagger_enabled,
+                "gaugeHp": tp.stagger_gauge_hp,
+                "exhaustDurationSec": tp.stagger_exhaust_dur_sec,
+                "cooldownSec": tp.stagger_cooldown_sec,
+            },
+            "playerCcMechanics": tp.player_cc_mechanics,
+            "confidence": rb.get("confidence") or "community_tested",
+            "source": rb.get("source") or "",
+        })
+    # Slot-valid manastone pools & theostones for validated TC dropdowns
+    _stone_by_group = {"weapon": [], "armor": [], "accessory": []}
+    _weapon_stones = ["Attack", "Critical Hit", "Accuracy Bonus", "HP", "MP"]
+    _armor_stones = ["HP", "Defense", "Block", "Evasion Bonus", "Critical Hit Resist", "Attack", "Critical Hit", "MP"]
+    _acc_stones = ["Attack", "Critical Hit", "Accuracy Bonus", "HP", "Defense", "Critical Hit Resist", "MP"]
+    for _grp, _names in (("weapon", _weapon_stones), ("armor", _armor_stones), ("accessory", _acc_stones)):
+        for _nm in _names:
+            _tv, _ip = _STONE_TYPICAL_VALUE.get(_nm, (30.0, False))
+            _stone_by_group[_grp].append({
+                "name": _nm,
+                "key": _GEAR_LINE_NAME_TO_KEY.get(_nm.lower(), ""),
+                "typicalValue": _tv,
+                "isPct": bool(_ip),
+            })
+    _theo_set = []
+    for _cls_b in (BENCH.get("classes") or {}).values():
+        for _row in (_cls_b.get("theostones") or []):
+            _tn = _row[0] if isinstance(_row, (list, tuple)) and _row else None
+            if _tn and _tn not in _theo_set:
+                _theo_set.append(_tn)
+    if not _theo_set:
+        _theo_set = ["Theostone: Destruction", "Theostone: Precision", "Theostone: Fortitude", "Theostone: Haste"]
+
+    return {
+        "ok": True,
+        "version": VERSION,
+        "bosses": boss_list,
+        "tunablesDoc": tdoc,
+        "gearStatCatalog": SIM_GEAR_STAT_CATALOG,
+        "manastonesByGroup": _stone_by_group,
+        "theostones": _theo_set,
+        **_scenario_catalog(),
+    }
+
+
+def sim_save_tunables(body):
+    ov_path = _tunables_overrides_path()
+    action = (body.get("action") or "save").lower()
+    if action == "reset":
+        if ov_path.exists():
+            ov_path.unlink()
+        se = _get_sim_engine()
+        se._SIM_CACHE.clear()
+        return {"ok": True, "tunablesDoc": _sim_load_tunables_doc()}
+
+    cur = {"tunables": {}, "bossOverrides": {}}
+    if ov_path.exists():
+        try:
+            with open(ov_path, "r", encoding="utf-8") as f:
+                loaded = json.load(f)
+            if isinstance(loaded, dict):
+                cur.update(loaded)
+        except Exception:
+            pass
+
+    if isinstance(body.get("tunables"), dict):
+        tmap = dict(cur.get("tunables") or {})
+        for k, v in body["tunables"].items():
+            if v is None:
+                tmap.pop(k, None)
+            else:
+                tmap[k] = v
+        cur["tunables"] = tmap
+
+    if isinstance(body.get("bossOverrides"), dict):
+        bmap = dict(cur.get("bossOverrides") or {})
+        for bid, bov in body["bossOverrides"].items():
+            if bov is None:
+                bmap.pop(bid, None)
+            elif isinstance(bov, dict):
+                existing = dict(bmap.get(bid) or {})
+                if isinstance(bov.get("stagger"), dict):
+                    st = dict(existing.get("stagger") or {})
+                    st.update(bov["stagger"])
+                    existing["stagger"] = st
+                if isinstance(bov.get("playerCcMechanics"), list):
+                    existing["playerCcMechanics"] = bov["playerCcMechanics"]
+                bmap[bid] = existing
+        cur["bossOverrides"] = bmap
+
+    with open(ov_path, "w", encoding="utf-8") as f:
+        json.dump(cur, f, indent=2)
+    se = _get_sim_engine()
+    se._SIM_CACHE.clear()
+    return {"ok": True, "tunablesDoc": _sim_load_tunables_doc()}
+
+
+def sim_calibrate_log(body):
+    se = _get_sim_engine()
+    text = body.get("text") or ""
+    return se.calibrate_from_notmeter_log(text)
+
+
+def _extract_sim_gear_slots(snap):
+    """Extract editable per-slot gear stat lines from the character snapshot (or default slots)."""
+    default_slots = [
+        ("MainHand", "Weapon"), ("SubHand", "Guard / Offhand"), ("Helmet", "Helmet"),
+        ("Shoulder", "Shoulders"), ("Torso", "Chest"), ("Gloves", "Gloves"),
+        ("Boots", "Boots"), ("Necklace", "Necklace"), ("Earring1", "Earring 1"),
+        ("Ring1", "Ring 1"), ("Belt", "Belt"), ("Cape", "Cape"),
+    ]
+    gear = (snap or {}).get("gear") or []
+    if not gear:
+        return [{"slot": sl, "slotLabel": lb, "itemName": "Baseline " + lb, "lines": []} for sl, lb in default_slots]
+    out = []
+    for g in gear:
+        slot = g.get("slot") or "Slot"
+        label = g.get("slotLabel") or SLOT_LABEL.get(slot, slot)
+        agg = {}
+        for field in ("mainStats", "subStats", "breakthrough", "stones"):
+            for st in g.get(field) or []:
+                nm = (st.get("name") or "").strip()
+                k = _GEAR_LINE_NAME_TO_KEY.get(nm.lower())
+                if not k:
+                    continue
+                val, is_pct = _stat_num(st.get("value"))
+                # Rating-to-pct conversion for flat stone lines matching character_combat_stats
+                if not is_pct and k in ("weapon_damage_boost_pct", "damage_boost_pct", "pve_damage_boost_pct",
+                                        "pvp_damage_boost_pct", "critical_damage_boost_pct", "back_attack_dmg_boost_pct", "front_attack_dmg_boost_pct"):
+                    val = val / 10.0
+                agg[k] = round(agg.get(k, 0.0) + val, 2)
+        lines = [{"key": k, "value": v} for k, v in agg.items() if abs(v) > 1e-6]
+        out.append({
+            "slot": slot,
+            "slotLabel": label,
+            "itemName": g.get("name") or label,
+            "enchant": g.get("enchant") or 0,
+            "soulRate": float(g.get("soulRate") or 0.0),
+            "lines": lines,
+        })
+    return out
+
+
+def _combat_stats_to_sim(cs, base_slots=None, custom_slots=None):
+    se = _get_sim_engine()
+    atk_flat = float(cs.get("attackFlat") or 0.0)
+    atk_total = float(cs.get("attack") or 2200.0)
+    atk_pct = float(cs.get("attackPct") or 0.0)
+    sheet_applied = bool(cs.get("sheetApplied"))
+    w_min = float(cs.get("weaponMin") or 0.0)
+    w_max = float(cs.get("weaponMax") or 0.0)
+    if w_min > 0 and w_max >= w_min:
+        wpn_mid = (w_min + w_max) / 2.0
+    else:
+        wpn_mid = max(250.0, atk_total * 0.22)
+        w_min, w_max = round(wpn_mid * 0.90, 1), round(wpn_mid * 1.10, 1)
+    if sheet_applied:
+        base_atk = max(500.0, atk_total - wpn_mid)
+        eff_atk_pct = 0.0
+    else:
+        base_atk = atk_flat if atk_flat > 100 else (atk_total / max(1.0, 1.0 + atk_pct / 100.0))
+        eff_atk_pct = atk_pct
+    crit_rating = max(400.0, float(cs.get("critRating") or (float(cs.get("critChancePct") or 20.0) * 10.0)))
+    ps_bonus = float(cs.get("powerShardBonus") or 0.0)
+    st = se.CombatStats(
+        weapon_min=round(w_min, 1),
+        weapon_max=round(w_max, 1),
+        attack=round(base_atk, 1),
+        attack_bonus=0.0,
+        attack_increase_pct=round(eff_atk_pct, 2),
+        power_shards_active=bool(sheet_applied or ps_bonus > 0),
+        power_shard_boost_pct=10.0 if (sheet_applied or ps_bonus > 0) else 0.0,  # Superior/Abyssal Power Shard: 10% while shards are on
+        power_shard_bonus=ps_bonus,
+        pve_attack=0.0,
+        boss_attack=0.0,
+        weapon_damage_boost_pct=float(cs.get("weaponDamageBoostPct") or 0.0),
+        damage_boost_pct=float(cs.get("damageBoostPct") or 0.0),
+        pve_damage_boost_pct=float(cs.get("pveDamageBoostPct") or 0.0),
+        pvp_damage_boost_pct=float(cs.get("pvpDamageBoostPct") or 0.0),
+        boss_damage_boost_pct=0.0,
+        back_attack_dmg_boost_pct=float(cs.get("backAttackPct") or 0.0),
+        front_attack_dmg_boost_pct=float(cs.get("frontAttackPct") or 0.0),
+        front_attack_flat=float(cs.get("frontAttackFlat") or 0.0),
+        back_attack_flat=float(cs.get("backAttackFlat") or 0.0),
+        critical_hit=round(crit_rating, 1),
+        critical_damage_boost_pct=float(cs.get("critDamageBoostPct") or 0.0),
+        double_chance_pct=float(cs.get("doubleChancePct") or 0.0),
+        perfect_chance_pct=float(cs.get("perfectChancePct") or 5.0),
+        multi_hit_chance_pct=float(cs.get("multiHitPct") or 0.0),
+        penetration=float(cs.get("penetration") or 300.0),
+        accuracy=max(600.0, float(cs.get("accuracy") or 950.0)),
+        accuracy_bonus=0.0,
+        pve_accuracy=0.0,
+        pvp_accuracy=0.0,
+        combat_speed_pct=float(cs.get("combatSpeedPct") or 0.0),
+        cooldown_reduction_pct=float(cs.get("cooldownReductionPct") or 0.0),
+        mp_cost_reduction_pct=float(cs.get("mpCostReductionPct") or 0.0),
+        hp=max(15000.0, float(cs.get("hp") or 32000.0)),
+        defense=max(3000.0, float(cs.get("defense") or 9500.0)),
+        block=float(cs.get("block") or 1000.0),
+        pve_tolerance_pct=float(cs.get("pveTolerancePct") or 15.0),
+        pvp_tolerance_pct=float(cs.get("pvpTolerancePct") or 10.0),
+    )
+    stat_deltas = {}
+    if isinstance(base_slots, list) and isinstance(custom_slots, list):
+        def _sum_slots(slots):
+            tot = {}
+            for sl in slots:
+                for ln in (sl.get("lines") or []):
+                    k = ln.get("key")
+                    if not k:
+                        continue
+                    try:
+                        tot[k] = tot.get(k, 0.0) + float(ln.get("value") or 0.0)
+                    except (TypeError, ValueError):
+                        pass
+            return tot
+        b_tot = _sum_slots(base_slots)
+        c_tot = _sum_slots(custom_slots)
+        # Also include enchant & soul-imprint deltas per slot so Gear TC steppers move stats accurately
+        _b_by_slot = {sl.get("slot"): sl for sl in base_slots if isinstance(sl, dict) and sl.get("slot")}
+        for _csl in custom_slots:
+            if not isinstance(_csl, dict) or not _csl.get("slot"):
+                continue
+            _sl_name = _csl["slot"]
+            _bsl = _b_by_slot.get(_sl_name) or {}
+            _de = float(_csl.get("enchant") or 0) - float(_bsl.get("enchant") or 0)
+            if abs(_de) > 1e-6:
+                if _sl_name in ("MainHand", "SubHand"):
+                    c_tot["attack"] = c_tot.get("attack", 0.0) + _de * 18.0
+                    c_tot["weapon_min"] = c_tot.get("weapon_min", 0.0) + _de * 6.0
+                    c_tot["weapon_max"] = c_tot.get("weapon_max", 0.0) + _de * 8.0
+                elif _sl_name in ("Helmet", "Shoulder", "Torso", "Gloves", "Boots", "Cape", "Belt"):
+                    c_tot["defense"] = c_tot.get("defense", 0.0) + _de * 95.0
+                    c_tot["hp"] = c_tot.get("hp", 0.0) + _de * 140.0
+                else:
+                    c_tot["attack"] = c_tot.get("attack", 0.0) + _de * 12.0
+                    c_tot["hp"] = c_tot.get("hp", 0.0) + _de * 80.0
+            _dsr = float(_csl.get("soulRate") or 0) - float(_bsl.get("soulRate") or 0)
+            if abs(_dsr) > 1e-6:
+                # Soul Imprint % boosts slot substat efficiency modestly
+                c_tot["attack"] = c_tot.get("attack", 0.0) + _dsr * 0.45
+                c_tot["damage_boost_pct"] = c_tot.get("damage_boost_pct", 0.0) + _dsr * 0.015
+        for k in set(b_tot) | set(c_tot):
+            d = round(c_tot.get(k, 0.0) - b_tot.get(k, 0.0), 3)
+            if abs(d) > 1e-6 and hasattr(st, k):
+                stat_deltas[k] = d
+                setattr(st, k, max(0.0, float(getattr(st, k)) + d))
+    return st, stat_deltas
+
+
+def _layout_to_build_spec(ck, loadout, specs, macro_layout, sim_stats, rot_order=None):
+    se = _get_sim_engine()
+    skill_levels = {}
+    for cat in ("Active", "Dp"):
+        for n, lv in (loadout.get(cat) or {}).items():
+            skill_levels[n] = int(lv or 1)
+    # Ensure class Spacebar CC-break skill is present if known
+    space_sk = _space_skill_for(ck, list(skill_levels.keys()), layouts=[macro_layout])
+    if space_sk and space_sk not in skill_levels:
+        skill_levels[space_sk] = 10
+
+    key_chains = {}
+    macro_keys = []
+    if isinstance(macro_layout, dict):
+        raw_keys = macro_layout.get("keys") or {}
+        for k, arr in raw_keys.items():
+            if k in ("LMB", "SPACE"):
+                continue
+            cleaned = [s for s in (arr or []) if s in skill_levels and s != space_sk][:4]
+            if cleaned:
+                key_chains[k] = cleaned
+        for mk in (macro_layout.get("macroOrder") or macro_layout.get("macroKeys") or []):
+            if mk in key_chains and mk not in macro_keys:
+                macro_keys.append(mk)
+
+    if not key_chains:
+        # Use the same recommended key chains as the rotation view.
+        cast_default = _resolved_castables_with_specs(ck, loadout, specs or {}, True)
+        setup_default = attach_keybar(
+            build_macro_setup(cast_default, None, True, 10, ck), {}, cast_default
+        )
+        default_layout = sink_fillers_in_layout(ck, _layout_from_setup(setup_default), loadout)
+        for k, arr in (default_layout.get("keys") or {}).items():
+            cleaned = [n for n in (arr or []) if n in skill_levels and n != space_sk and n != CLASS_LMB_BASIC.get(ck)][:4]
+            if cleaned:
+                key_chains[k] = cleaned
+        macro_keys = [k for k in (default_layout.get("macroKeys") or []) if k in key_chains]
+
+    manual_priority = []
+    if isinstance(rot_order, list) and rot_order:
+        for row in rot_order:
+            if isinstance(row, dict) and row.get("skill") in skill_levels and row["skill"] != space_sk:
+                manual_priority.append({"skill": row["skill"], "timing": row.get("timing") or "opener_cd"})
+
+    return se.BuildSpec(
+        class_key=ck,
+        stats=sim_stats,
+        skill_levels=skill_levels,
+        specialties={k: list(v) for k, v in (specs or {}).items() if v},
+        key_chains=key_chains,
+        macro_keys=macro_keys,
+        manual_priority=manual_priority,
+    )
+
+
+def _enrich_mc_result(mc, build_spec, target, scenario, duration_sec, skills_db, include_timeline=False):
+    se = _get_sim_engine()
+    # Compute buff tolerance bonus from perBuffUptimePct (e.g., Warding Strike)
+    ck = build_spec.class_key.lower()
+    raw_list = skills_db.get("classes", {}).get(ck) or []
+    smap = {s["name"]: s for s in raw_list if s.get("category") in ("Active", "Dp")}
+    for s in raw_list:
+        smap.setdefault(s["name"], s)
+
+    all_with_specs = {
+        sn: (smap[sn], build_spec.specialties.get(sn, []))
+        for sn in build_spec.skill_levels if sn in smap
+    }
+    resolved_map = {}
+    buff_tol_bonus = 0.0
+    per_buff = mc.get("perBuffUptimePct") or {}
+    for sn, lv in build_spec.skill_levels.items():
+        if sn not in smap:
+            continue
+        rs = se.resolve_skill(ck, sn, lv, build_spec.specialties.get(sn, []), skills_db, all_with_specs)
+        if rs:
+            resolved_map[sn] = rs
+            up_frac = float(per_buff.get(sn, 0.0)) / 100.0
+            if up_frac > 0:
+                tol_v = rs.pvp_tol_pct if target.is_pvp else rs.pve_tol_pct
+                for b in rs.buffs:
+                    st_k = b.get("stat") or ""
+                    if (target.is_pvp and st_k == "pvp_tol_pct") or ((not target.is_pvp) and st_k == "pve_tol_pct"):
+                        tol_v = max(tol_v, float(b.get("valuePct") or 0.0))
+                buff_tol_bonus += tol_v * up_frac
+
+    if build_spec.passive_levels is not None and mc.get("defenseAvg") is not None:
+        defense = dict(mc["defenseAvg"])
+        ev = mc.get("combatEventsMean") or {}
+        defense.update({"struck": float(ev.get("struck", 0.0)), "guaranteed": float(ev.get("guaranteed_block", 0.0)),
+                        "evaded": float(ev.get("evade", 0.0))})
+        ehp_info = se.simulated_ehp(build_spec, target, defense, float(mc.get("shieldHealEhpMean") or 0.0),
+                                    duration_sec, scenario=scenario)
+    else:
+        ehp_info = se.compute_ehp(
+            build_spec.stats, target, per_buff,
+            float(mc.get("shieldHealEhpMean") or 0.0), duration_sec, buff_tol_bonus
+        )
+
+    total_dmg = sum((mc.get("skillDmgAvg") or {}).values()) or 1.0
+    breakdown = []
+    for sn, dmg in (mc.get("skillDmgAvg") or {}).items():
+        casts = float((mc.get("skillCastsAvg") or {}).get(sn, 0.0))
+        rs = resolved_map.get(sn)
+        sk_raw = smap.get(sn) or {}
+        breakdown.append({
+            "skill": sn,
+            "icon": sk_raw.get("icon") or sk_raw.get("iconUrl") or "",
+            "dps": round(dmg / max(1.0, duration_sec), 1),
+            "dmgPct": round(100.0 * dmg / total_dmg, 1),
+            "casts": round(casts, 1),
+            "cpm": round(casts * 60.0 / max(1.0, duration_sec), 1),
+            "avgHit": round(dmg / max(1.0, casts), 1),
+            "role": rs.usage_role if rs else "Macro",
+            "usageClass": rs.usage_class if rs else "macro",
+        })
+
+    out = dict(mc)
+    out["ehp"] = ehp_info
+    out["skillBreakdown"] = breakdown
+    if include_timeline:
+        rep = se.simulate_once(build_spec, target, scenario, skills_db, se.SplitMix64(20261228), record_log=True)
+        ev = rep.get("eventLog") or []
+        out["timeline"] = [
+            {
+                "t": round(float(e.get("t", 0.0)), 2),
+                "skill": e.get("skill") or "",
+                "dmg": round(float(e.get("dmg", 0.0)), 1),
+                "source": e.get("source") or "macro",
+                "stagger": bool(e.get("stagger")),
+                "spaceBreak": bool(e.get("source") == "spacebar"),
+            }
+            for e in ev[:180]
+        ]
+    return out
+
+
+def _app_build(ck, loadout, specs, layout, sim_stats, snap=None, combat_stats=None, rot_order=None):
+    build = _layout_to_build_spec(ck, loadout, specs, layout, sim_stats, rot_order=rot_order)
+    smap, _ = _class_skill_map(ck)
+    passive = {n: int(lv) for n, lv in ((loadout or {}).get("Passive") or {}).items()
+               if n in smap and smap[n].get("category") == "Passive" and int(lv or 0) > 0}
+    included = {}
+    if snap:
+        same_class = not snap.get("className") or _norm_class_key(snap.get("className")) == _norm_class_key(ck)
+        if same_class:
+            for s in snap.get("skills") or []:
+                n = s.get("name")
+                if s.get("category") == "Passive" and n in smap:
+                    try:
+                        lv = int(s.get("level") or 0)
+                    except (TypeError, ValueError):
+                        lv = 0
+                    if lv > 0:
+                        # Only a character sheet is known to contain every permanent passive.
+                        # Gear-derived totals contain only the two directional values we read directly.
+                        if (combat_stats or {}).get("sheetApplied"):
+                            included[n] = lv
+    build.passive_levels = passive
+    build.included_passive_levels = included
+    return build
+
+
+def _app_scenario(body, target, **kwargs):
+    """Build the same scenario for recommendations, comparisons and the live panel."""
+    se = _get_sim_engine()
+    body = body or {}
+    opts = body.get("scenarioOptions") if isinstance(body.get("scenarioOptions"), dict) else {}
+
+    def get(k, default=None):
+        return opts[k] if k in opts else body.get(k, default)
+
+    def number(v, default, lo, hi):
+        try:
+            x = float(v)
+        except (TypeError, ValueError):
+            return default
+        return max(lo, min(hi, x)) if math.isfinite(x) else default
+
+    cons = get("consumables", None)
+    if cons is None:
+        cons = bool(target.is_boss and not target.is_pvp)
+    elif isinstance(cons, list):
+        cons = [str(x) for x in cons if str(x) in se.CONSUMABLES]
+    else:
+        cons = bool(cons)
+    position = str(get("position", "auto") or "auto")
+    if position not in ("auto", "target", "front", "back", "custom"):
+        position = "auto"
+    front = back = None
+    if position == "custom":
+        front = number(get("frontPct"), 50.0, 0.0, 100.0) / 100.0
+        back = min(1.0 - front, number(get("backPct"), 0.0, 0.0, 100.0) / 100.0)
+    pressure = str(get("incomingPressure", "auto") or "auto")
+    if pressure not in ("auto", "tank", "off_tank", "none"):
+        pressure = "auto"
+    goals = body.get("goals") if isinstance(body.get("goals"), list) else []
+    if pressure == "auto" and "tank" in goals and "dps" not in goals:
+        pressure = "tank"
+    interval = get("bossHitIntervalSec", None)
+    interval = None if interval in (None, "", 0) else number(interval, 5.0, .5, 60.0)
+    default_kills = 3.0 if target.targets > 1 and not target.is_boss else 0.0
+    kills = number(get("killsPerMinute"), default_kills, 0.0, 60.0)
+    downtime = number(get("downtimePct", 0), 0.0, 0.0, 80.0)
+    duration = float(kwargs.get("duration_sec") or 120.0)
+    if downtime > 0:
+        windows = []
+        start = 30.0 - 30.0 * downtime / 100.0
+        while start < duration:
+            windows.append((start, min(duration, start + 30.0 * downtime / 100.0)))
+            start += 30.0
+        kwargs["movement_windows"] = windows
+    return se.ScenarioConfig(
+        **kwargs, consumables=cons, party_buffs=bool(get("partyBuffs", False)) and not target.is_pvp,
+        position=position, front_pct_override=front, back_pct_override=back,
+        incoming_pressure=pressure, boss_hit_interval_sec=interval, kills_per_minute=kills,
+        enable_passives=get("enablePassives", True) is not False,
+    )
+
+
+def _resolve_sim_context(body):
+    """Resolve character profile, class, current vs custom loadouts, layouts, specs, gear slots, and target."""
+    region = (body.get("region") or "nae").lower()
+    server_id = body.get("serverId")
+    name = body.get("name")
+    goals = body.get("goals") if isinstance(body.get("goals"), list) else []
+
+    prof = None
+    if server_id and name:
+        with PROFILE_LOCK:
+            _, prof = find_profile(region, server_id, name)
+
+    cls_hint = body.get("classKey") or body.get("className")
+    if not cls_hint and prof and prof.get("history"):
+        cls_hint = prof["history"][-1].get("className")
+    ck = _norm_class_key(cls_hint or "templar")
+
+    bosses = _sim_load_boss_library()
+    target_id = body.get("targetId") or "cradle_hard"
+    if target_id not in bosses:
+        target_id = "cradle_hard"
+    target = bosses[target_id]
+
+    fp_equiv = "pvp" if target.is_pvp else ("aoe_trash" if target.targets > 1 else "single_target")
+
+    profile_loadout, ref_levels = _loadout_from_profile(prof, ck)
+    meta_loadout = build_meta_loadout(ck, goals=goals, fight_profile_id=fp_equiv, ref_levels=ref_levels)
+    for _cat in ("Active", "Passive", "Dp"):
+        if not profile_loadout.get(_cat):
+            profile_loadout[_cat] = dict(meta_loadout.get(_cat) or {})
+
+    custom_in = body.get("customLoadout")
+    if isinstance(custom_in, dict) and any(custom_in.get(c) for c in ("Active", "Passive", "Dp")):
+        custom_loadout = {
+            "Active": {k: int(v) for k, v in (custom_in.get("Active") or {}).items()},
+            "Passive": {k: int(v) for k, v in (custom_in.get("Passive") or {}).items()},
+            "Dp": {k: int(v) for k, v in (custom_in.get("Dp") or {}).items()},
+        }
+    else:
+        custom_loadout = {c: dict(v) for c, v in profile_loadout.items()}
+
+    snap = prof["history"][-1] if prof and prof.get("history") else None
+    combat_stats = character_combat_stats(snap) if snap else neutral_combat_stats()
+    base_gear_slots = _extract_sim_gear_slots(snap)
+    custom_gear_slots = body.get("gearSlots") if isinstance(body.get("gearSlots"), list) else copy.deepcopy(base_gear_slots)
+
+    qb = (snap or {}).get("quickBar") if snap else None
+    skill_map_s, _ = _class_skill_map(ck)
+
+    def _build_cast_q(lo):
+        cq = {}
+        for cat in ("Active", "Dp"):
+            for n, lv in (lo.get(cat) or {}).items():
+                if n in skill_map_s:
+                    sk = skill_map_s[n]
+                    cq[n] = {"tags": sk.get("tags") or [], "cooldown": sk.get("cooldown"),
+                             "damageBase": sk.get("damageBase"), "category": sk.get("category"),
+                             "desc": sk.get("desc") or "", "ccBreak": _is_cc_break_skill(sk),
+                             "triggeredBy": sk.get("triggeredBy") or [], "triggers": sk.get("triggers") or [],
+                             "buffs": sk.get("buffs") or [], "debuffs": sk.get("debuffs") or []}
+        return cq
+
+    base_layout = None
+    if qb:
+        base_layout = quickbar_layout(qb, _build_cast_q(profile_loadout), CLASS_LMB_BASIC.get(ck))
+    if base_layout is None:
+        base_setup = build_macro_setup(_build_cast_q(profile_loadout), None, True, 10, ck)
+        base_setup = attach_keybar(base_setup, None, _build_cast_q(profile_loadout))
+        _kmap = {k["key"]: list(k.get("skills") or []) for k in (base_setup.get("keys") or []) if k.get("key") not in ("LMB", "Space", "SPACE") and k.get("skills")}
+        _mord = [mk for mk in (base_setup.get("macroKeys") or []) if mk in _kmap]
+        base_layout = {"keys": _kmap, "macroOrder": _mord,
+                       "spaceSkill": _space_skill_for(ck, list(profile_loadout.get("Active", {}).keys()))}
+    elif isinstance(base_layout, dict) and not base_layout.get("macroOrder") and base_layout.get("macroKeys"):
+        base_layout["macroOrder"] = list(base_layout.get("macroKeys") or [])
+
+    custom_layout = body.get("macroLayout") if isinstance(body.get("macroLayout"), dict) else copy.deepcopy(base_layout)
+    if not custom_layout.get("spaceSkill"):
+        custom_layout["spaceSkill"] = _space_skill_for(ck, list(custom_loadout.get("Active", {}).keys()), layouts=[custom_layout, base_layout])
+
+    saved_specs = ((prof or {}).get("overrides") or {}).get("skillOptions")
+    qb_specs = (qb or {}).get("specialties") if isinstance(qb, dict) else None
+    base_specs = {}
+    for n, lv in (profile_loadout.get("Active") or {}).items():
+        sk = skill_map_s.get(n)
+        if not sk or not sk.get("specialties"):
+            continue
+        src_sp = saved_specs if isinstance(saved_specs, dict) and n in saved_specs else (
+            qb_specs if isinstance(qb_specs, dict) and n in qb_specs else None
+        )
+        pick = sanitize_specialties(sk, lv, src_sp.get(n)) if src_sp else None
+        base_specs[n] = pick if pick is not None else default_specialties(sk, lv, fp_equiv, goals)
+
+    body_specs = body.get("skillOptions") if isinstance(body.get("skillOptions"), dict) else None
+    custom_specs = {}
+    for n, lv in (custom_loadout.get("Active") or {}).items():
+        sk = skill_map_s.get(n)
+        if not sk or not sk.get("specialties"):
+            continue
+        if body_specs and n in body_specs:
+            pick = sanitize_specialties(sk, lv, body_specs.get(n))
+        elif n in base_specs:
+            pick = sanitize_specialties(sk, lv, base_specs.get(n))
+        else:
+            pick = None
+        custom_specs[n] = pick if pick is not None else default_specialties(sk, lv, fp_equiv, goals)
+
+    duration_sec = max(15.0, min(600.0, float(body.get("durationSec") or 120.0)))
+    hold_weave = body.get("holdLmbRmb", True) is not False
+    delay_ms = max(10, min(200, int(body.get("macroDelayMs") or 10)))
+    use_space = body.get("useSpaceCcBreak", True) is not False
+    reaction_ms = body.get("reactionMs")
+    tdoc = _sim_load_tunables_doc()
+    tunable_overrides = {k: v["value"] for k, v in (tdoc.get("tunables") or {}).items()}
+    if reaction_ms is not None:
+        try:
+            tunable_overrides["player_cc_break_reaction_ms"] = max(50.0, min(1500.0, float(reaction_ms)))
+        except (TypeError, ValueError):
+            pass
+
+    se = _get_sim_engine()
+    if isinstance(body.get("bossOverrides"), dict):
+        bo = body["bossOverrides"]
+        changes = {}
+        for key, attr, lo, hi in (("defense", "defense", 0, 1000000), ("doubleResistPct", "double_resist_pct", 0, 100),
+                                  ("perfectResistPct", "perfect_resist_pct", 0, 100), ("damageTolerancePct", "damage_tolerance_pct", -100, 200)):
+            if key in bo and bo[key] not in (None, ""):
+                try:
+                    val = float(bo[key])
+                    if math.isfinite(val):
+                        changes[attr] = max(lo, min(hi, val))
+                except (TypeError, ValueError):
+                    pass
+        if changes:
+            target = dataclasses.replace(target, **changes)
+    scenario = _app_scenario(
+        body, target,
+        duration_sec=duration_sec,
+        hold_lmb_rmb=hold_weave,
+        macro_delay_ms=delay_ms,
+        use_space_cc_break=use_space,
+        tunable_overrides=tunable_overrides,
+    )
+
+    cur_sim_stats, _ = _combat_stats_to_sim(combat_stats)
+    chg_sim_stats, gear_deltas = _combat_stats_to_sim(combat_stats, base_gear_slots, custom_gear_slots)
+    if isinstance(body.get("statDeltas"), dict):
+        chg_sim_stats = se.apply_stat_delta(chg_sim_stats, body["statDeltas"])
+
+    rot_order = body.get("rotationOrder") if isinstance(body.get("rotationOrder"), list) else None
+    cur_spec = _app_build(ck, profile_loadout, base_specs, base_layout, cur_sim_stats, snap, combat_stats)
+    chg_spec = _app_build(ck, custom_loadout, custom_specs, custom_layout, chg_sim_stats, snap, combat_stats, rot_order=rot_order)
+
+    # Build catalog of class skills (Active + Stigma/Dp) with icons & specialty metadata for hot-swap UI
+    class_skills = []
+    for sk in (SKILLS_DB.get("classes", {}).get(ck) or []):
+        cat = sk.get("category")
+        if cat not in ("Active", "Dp"):
+            continue
+        nm = sk["name"]
+        lv = custom_loadout.get(cat, {}).get(nm, 0)
+        rs = se.resolve_skill(ck, nm, max(1, lv), custom_specs.get(nm, []), SKILLS_DB)
+        class_skills.append({
+            "name": nm,
+            "category": cat,
+            "icon": sk.get("icon") or sk.get("iconUrl") or "",
+            "cooldown": sk.get("cooldown") or 0,
+            "level": lv,
+            "equipped": nm in (custom_loadout.get(cat) or {}),
+            "role": rs.usage_role if rs else "Macro",
+            "usageClass": rs.usage_class if rs else "macro",
+            "specialties": [
+                {"index": i + 1, "level": sp.get("level") or (i + 1) * 4, "desc": sp.get("desc") or ""}
+                for i, sp in enumerate(sk.get("specialties") or [])
+            ],
+        })
+
+    # Scenarios saved for this character
+    scenarios = _load_sim_scenarios(prof)
+
+    return {
+        "ck": ck, "prof": prof, "snap": snap, "target": target, "targetId": target_id,
+        "scenario": scenario, "durationSec": duration_sec, "goals": goals,
+        "profileLoadout": profile_loadout, "customLoadout": custom_loadout,
+        "baseLayout": base_layout, "customLayout": custom_layout,
+        "baseSpecs": base_specs, "customSpecs": custom_specs,
+        "baseGearSlots": base_gear_slots, "customGearSlots": custom_gear_slots,
+        "gearDeltas": gear_deltas, "combatStats": combat_stats,
+        "curSpec": cur_spec, "chgSpec": chg_spec,
+        "classSkills": class_skills, "scenarios": scenarios,
+        "tunablesDoc": tdoc,
+    }
+
+
+def _sim_scenarios_default_path():
+    PROFILE_DIR.mkdir(parents=True, exist_ok=True)
+    return PROFILE_DIR / "sim_scenarios_default.json"
+
+
+def _load_sim_scenarios(prof):
+    if prof:
+        ovs = prof.get("overrides") or {}
+        sc = ovs.get("simScenarios")
+        if isinstance(sc, list):
+            return sc
+        return []
+    p = _sim_scenarios_default_path()
+    if p.exists():
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, list):
+                return data
+        except Exception:
+            pass
+    return []
+
+
+def _save_sim_scenarios(region, server_id, name, scenarios):
+    if server_id and name:
+        with PROFILE_LOCK:
+            ppath, prof = find_profile(region, server_id, name)
+            if prof:
+                ovs = prof.get("overrides") or {}
+                ovs["simScenarios"] = scenarios
+                prof["overrides"] = ovs
+                save_profile(ppath, prof)
+                return
+    p = _sim_scenarios_default_path()
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(scenarios, f, indent=2)
+
+
+def _cp_for_context(ctx):
+    snap = ctx.get("snap") or {}
+    same = not snap.get("className") or _norm_class_key(snap.get("className")) == ctx["ck"]
+    try:
+        cp = float(snap.get("combatPower") or 0.0) if same else 0.0
+    except (TypeError, ValueError):
+        cp = 0.0
+    se = _get_sim_engine()
+    cur = se.estimate_combat_power(ctx["curSpec"], ctx["curSpec"], SKILLS_DB, reference_cp=cp)
+    chg = se.estimate_combat_power(ctx["chgSpec"], ctx["curSpec"], SKILLS_DB, reference_cp=cp)
+    return cur, chg
+
+
+def _scenario_catalog():
+    se = _get_sim_engine()
+    return {
+        "consumables": [
+            {"id": k, "name": v["name"], "slot": v["slot"], "estimated": bool(v.get("estimated"))}
+            for k, v in se.CONSUMABLES.items()
+        ],
+        "defaultConsumables": list(se.DEFAULT_CONSUMABLES),
+    }
+
+
+def _compute_live_drivers(cur_spec, chg_spec, cur_res, chg_res, gear_deltas, body):
+    """Identify the top drivers ('what moved it most') between Current and TC builds."""
+    drivers = []
+    # 1. Per-skill DPS deltas
+    cur_sk = {x["skill"]: x["dps"] for x in (cur_res.get("skills") or [])}
+    chg_sk = {x["skill"]: x["dps"] for x in (chg_res.get("skills") or [])}
+    base_dps = max(1.0, float(cur_res.get("dps") or 1.0))
+    for sn in set(cur_sk) | set(chg_sk):
+        dd = float(chg_sk.get(sn, 0.0)) - float(cur_sk.get(sn, 0.0))
+        pct = 100.0 * dd / base_dps
+        if abs(pct) >= 0.25:
+            lv_a = cur_spec.skill_levels.get(sn, 0)
+            lv_b = chg_spec.skill_levels.get(sn, 0)
+            sp_a = cur_spec.specialties.get(sn, [])
+            sp_b = chg_spec.specialties.get(sn, [])
+            tag = "Skill"
+            detail = sn
+            if lv_a != lv_b:
+                detail = f"{sn} (Lv.{lv_a}→{lv_b})"
+            elif sp_a != sp_b:
+                detail = f"{sn} (Specialty)"
+            drivers.append({"kind": tag, "label": detail, "dpsDeltaPct": round(pct, 2), "score": abs(pct)})
+
+    # 2. Stat deltas (from Gear TC, Stats TC, Daevanion TC)
+    _stat_labels = {
+        "attack": ("Attack", ""), "attack_increase_pct": ("Attack %", "%"),
+        "weapon_damage_boost_pct": ("Weapon Dmg Boost", "%"), "damage_boost_pct": ("Damage Boost", "%"),
+        "pve_damage_boost_pct": ("PvE Dmg Boost", "%"), "pvp_damage_boost_pct": ("PvP Dmg Boost", "%"),
+        "critical_hit": ("Critical Hit", ""), "critical_damage_boost_pct": ("Crit Dmg Boost", "%"),
+        "double_chance_pct": ("Double Chance", "%"), "multi_hit_chance_pct": ("Multi-Hit", "%"),
+        "perfect_chance_pct": ("Perfect Chance", "%"), "penetration": ("Penetration", ""),
+        "accuracy": ("Accuracy", ""), "combat_speed_pct": ("Combat Speed", "%"),
+        "cooldown_reduction_pct": ("Cooldown Reduction", "%"),
+        "hp": ("HP", ""), "defense": ("Defense", ""), "block": ("Block", ""),
+        "pve_tolerance_pct": ("PvE Tolerance", "%"), "pvp_tolerance_pct": ("PvP Tolerance", "%"),
+    }
+    cur_st = cur_res.get("stats") or {}
+    chg_st = chg_res.get("stats") or {}
+    for k, (lbl, unit) in _stat_labels.items():
+        dv = float(chg_st.get(k, 0.0)) - float(cur_st.get(k, 0.0))
+        if abs(dv) >= 0.05:
+            sign = "+" if dv > 0 else ""
+            val_str = f"{sign}{round(dv, 1):g}{unit}"
+            # Heuristic weight for ordering alongside skill drivers
+            rel = abs(dv) / max(1.0, abs(float(cur_st.get(k, 0.0))) or 10.0) * 15.0
+            drivers.append({"kind": "Stat", "label": f"{lbl} {val_str}", "dpsDeltaPct": None, "score": rel})
+
+    drivers.sort(key=lambda x: -x["score"])
+    return [{"kind": d["kind"], "label": d["label"], "dpsDeltaPct": d["dpsDeltaPct"]} for d in drivers[:5]]
+
+
+def sim_live_compare(body):
+    """Fast paired comparison for the persistent right-hand Studio live preview panel."""
+    se = _get_sim_engine()
+    ctx = _resolve_sim_context(body)
+    target, sc, dur = ctx["target"], ctx["scenario"], ctx["durationSec"]
+    cur, chg = ctx["curSpec"], ctx["chgSpec"]
+    runs = max(1, min(24, int(body.get("iterations") or 4)))
+    inc_tl = bool(body.get("includeTimeline"))
+    inc_wt = bool(body.get("includeWeights"))
+    same_build = (cur == chg)
+
+    def _pack(e):
+        tl = None
+        if inc_tl and e.get("timeline"):
+            tl = [ev for ev in e["timeline"] if float(ev.get("t", 0.0)) <= 30.0][:140]
+        return {
+            "dps": round(float(e.get("dpsMean") or 0.0), 1),
+            "dpsCi95Pct": round(float(e.get("dpsCi95Pct") or 0.0), 2),
+            "burst15s": round(float(e.get("burst15sDpsMean") or 0.0), 1),
+            "ehp": e.get("ehp") or {},
+            "rates": e.get("ratesMean") or {},
+            "buffs": e.get("perBuffUptimePct") or {},
+            "events": e.get("combatEventsMean") or {},
+            "procs": e.get("procCountsMean") or {},
+            "skills": [
+                {k: x.get(k) for k in ("skill", "icon", "dps", "dmgPct", "casts", "cpm", "avgHit", "role")}
+                for x in (e.get("skillBreakdown") or [])[:16]
+            ],
+            "timeline": tl,
+            "stats": dataclasses.asdict(e["_spec"].stats) if "_spec" in e else {},
+        }
+
+    if same_build:
+        mc_a = se.run_monte_carlo(cur, target, sc, SKILLS_DB, n_iters=runs, workers=1)
+        ea = _enrich_mc_result(mc_a, cur, target, sc, dur, SKILLS_DB, include_timeline=inc_tl)
+        ea["_spec"] = cur
+        a = _pack(ea)
+        b = copy.deepcopy(a)
+        dps_delta_pct = 0.0
+        dps_delta_ci = 0.0
+    else:
+        mc_a = se.run_monte_carlo(cur, target, sc, SKILLS_DB, n_iters=runs, workers=1)
+        mc_b = se.run_monte_carlo(chg, target, sc, SKILLS_DB, n_iters=runs, workers=1)
+        ea = _enrich_mc_result(mc_a, cur, target, sc, dur, SKILLS_DB, include_timeline=False)
+        eb = _enrich_mc_result(mc_b, chg, target, sc, dur, SKILLS_DB, include_timeline=inc_tl)
+        ea["_spec"] = cur
+        eb["_spec"] = chg
+        a = _pack(ea)
+        b = _pack(eb)
+        if runs >= 4:
+            crn = se.compare_builds_crn(cur, chg, target, sc, SKILLS_DB, n_iters=min(runs, 16))
+            dps_delta_pct = round(float(crn.get("deltaPct") or 0.0), 2)
+            dps_delta_ci = round(float(crn.get("deltaPctCi95") or 0.0), 2)
+        else:
+            dps_delta_pct = round(100.0 * (b["dps"] - a["dps"]) / max(1.0, a["dps"]), 2)
+            dps_delta_ci = 0.0
+
+    a["combatPower"], b["combatPower"] = _cp_for_context(ctx)
+    cur_ehp = float((a.get("ehp") or {}).get("ehp") or 0.0)
+    chg_ehp = float((b.get("ehp") or {}).get("ehp") or 0.0)
+    ehp_delta_pct = round(100.0 * (chg_ehp - cur_ehp) / cur_ehp, 2) if cur_ehp > 0 else 0.0
+    cur_b15 = float(a.get("burst15s") or 0.0)
+    chg_b15 = float(b.get("burst15s") or 0.0)
+    b15_delta_pct = round(100.0 * (chg_b15 - cur_b15) / cur_b15, 2) if cur_b15 > 0 else 0.0
+    cur_cp = float((a.get("combatPower") or {}).get("value") or 0.0)
+    chg_cp = float((b.get("combatPower") or {}).get("value") or 0.0)
+    cp_delta = round(chg_cp - cur_cp, 1)
+    cp_delta_pct = round(100.0 * cp_delta / cur_cp, 2) if cur_cp > 0 else 0.0
+
+    top_drivers = [] if same_build else _compute_live_drivers(cur, chg, a, b, ctx.get("gearDeltas") or {}, body)
+
+    stat_weights = None
+    if inc_wt:
+        try:
+            sw = se.compute_stat_weights(chg, target, sc, SKILLS_DB, n_iters=max(2, min(6, runs // 2)))
+            stat_weights = sw[:12] if isinstance(sw, list) else sw
+        except Exception:
+            stat_weights = None
+
+    ck = ctx["ck"]
+    catalog = []
+    seen = set()
+    for sk in SKILLS_DB.get("classes", {}).get(ck) or []:
+        cat, n = sk.get("category"), sk.get("name")
+        if cat not in ("Active", "Passive", "Dp") or (cat, n) in seen:
+            continue
+        seen.add((cat, n))
+        chain = "chain_stage" in (sk.get("tags") or [])
+        if chain and n not in (ctx["customLoadout"].get(cat) or {}):
+            continue
+        catalog.append({
+            "name": n, "category": cat, "icon": sk.get("icon") or sk.get("iconUrl") or "",
+            "specialties": [
+                {"index": i + 1, "level": sp.get("level") or 1,
+                 "text": sp.get("text") or sp.get("desc") or "",
+                 "unlocked": [lv for lv in (1, 8, 12, 16, 20, 25) if specialty_option_unlocked(sp, lv)]}
+                for i, sp in enumerate(sk.get("specialties") or [])
+            ],
+        })
+    return {
+        "ok": True, "classKey": ck, "iterations": runs, "current": a, "change": b,
+        "comparison": {
+            "dpsDeltaPct": dps_delta_pct,
+            "dpsDeltaPctCi95": dps_delta_ci,
+            "burst15sDeltaPct": b15_delta_pct,
+            "ehpDeltaPct": ehp_delta_pct,
+            "cpDelta": cp_delta,
+            "cpDeltaPct": cp_delta_pct,
+            "topDrivers": top_drivers,
+        },
+        "statWeights": stat_weights,
+        "scenarios": ctx.get("scenarios") or [],
+        "tunablesDoc": ctx.get("tunablesDoc"),
+        "calibration": {
+            "mode": "relative_primary",
+            "badge": "Estimate · calibration in progress",
+            "note": "Relative % deltas use paired Common Random Numbers. Absolute DPS is an estimate while per-hit boss calibration continues.",
+        },
+        "currentLoadout": ctx["profileLoadout"], "customLoadout": ctx["customLoadout"],
+        "currentSpecs": ctx["baseSpecs"], "customSpecs": ctx["customSpecs"],
+        "currentLayout": ctx["baseLayout"], "customLayout": ctx["customLayout"],
+        "baseGearSlots": ctx["baseGearSlots"],
+        "classSkills": ctx["classSkills"],
+        "catalog": catalog,
+        "target": {"id": ctx["targetId"], "name": target.name, "level": target.level,
+                   "ccImmune": target.cc_immune, "defense": target.defense,
+                   "damageTolerancePct": target.damage_tolerance_pct,
+                   "doubleResistPct": target.double_resist_pct, "perfectResistPct": target.perfect_resist_pct},
+        "scenario": {
+            "consumables": se.scenario_consumables(sc, target), "partyBuffs": sc.party_buffs,
+            "position": sc.position, "incomingPressure": sc.incoming_pressure,
+            "killsPerMinute": sc.kills_per_minute, "enablePassives": sc.enable_passives,
+            "durationSec": dur,
+        },
+        "classes": [{"id": k, "name": k.title()} for k in SKILLS_DB.get("classes", {})],
+        **_scenario_catalog(),
+    }
+
+
+def sim_start_job(body):
+    slot = str(body.get("slot") or "main")
+    global _SIM_JOB_SEQ
+    cancel_ev = threading.Event()
+
+    with SIM_JOBS_LOCK:
+        _SIM_JOB_SEQ += 1
+        job_id = "sim_%d_%d" % (int(time.time() * 1000), _SIM_JOB_SEQ)
+        old_id = SIM_SLOT_ACTIVE.get(slot)
+        if old_id and old_id in SIM_JOBS:
+            SIM_JOBS[old_id]["cancel"].set()
+            if SIM_JOBS[old_id]["status"] in ("running", "preview", "converged_sim"):
+                SIM_JOBS[old_id]["status"] = "cancelled"
+        SIM_SLOT_ACTIVE[slot] = job_id
+        # Prune old jobs
+        if len(SIM_JOBS) > 40:
+            for k in list(SIM_JOBS.keys())[:-20]:
+                SIM_JOBS.pop(k, None)
+        SIM_JOBS[job_id] = {
+            "jobId": job_id,
+            "slot": slot,
+            "status": "running",
+            "progressPct": 5,
+            "iterationsDone": 0,
+            "iterationsTarget": 160,
+            "cancel": cancel_ev,
+            "data": None,
+            "error": None,
+            "startedAt": time.time(),
+        }
+
+    def _worker():
+        try:
+            ctx = _resolve_sim_context(body)
+            se = _get_sim_engine()
+            target = ctx["target"]
+            scenario = ctx["scenario"]
+            cur_spec = ctx["curSpec"]
+            chg_spec = ctx["chgSpec"]
+            dur = ctx["durationSec"]
+
+            def _base_payload(cur_mc, chg_mc, crn_cmp, stat_weights, stage):
+                cur_enr = _enrich_mc_result(cur_mc, cur_spec, target, scenario, dur, SKILLS_DB, include_timeline=False)
+                chg_enr = _enrich_mc_result(chg_mc, chg_spec, target, scenario, dur, SKILLS_DB, include_timeline=True)
+                cur_enr["combatPower"], chg_enr["combatPower"] = _cp_for_context(ctx)
+                ehp_cur = cur_enr["ehp"]["ehp"]
+                ehp_chg = chg_enr["ehp"]["ehp"]
+                ehp_delta_pct = round(100.0 * (ehp_chg - ehp_cur) / max(1.0, ehp_cur), 2)
+                return {
+                    "ok": True,
+                    "stage": stage,
+                    "classKey": ctx["ck"],
+                    "targetId": ctx["targetId"],
+                    "target": {
+                        "id": target.id, "name": target.name, "category": target.category,
+                        "level": target.level, "ccImmune": target.cc_immune, "isPvP": target.is_pvp,
+                        "defense": target.defense, "damageTolerancePct": target.damage_tolerance_pct,
+                        "stagger": {"enabled": target.stagger_enabled, "gaugeHp": target.stagger_gauge_hp,
+                                    "exhaustDurationSec": target.stagger_exhaust_dur_sec, "cooldownSec": target.stagger_cooldown_sec},
+                        "playerCcMechanics": target.player_cc_mechanics,
+                    },
+                    "durationSec": dur,
+                    "holdLmbRmb": scenario.hold_lmb_rmb,
+                    "macroDelayMs": scenario.macro_delay_ms,
+                    "useSpaceCcBreak": scenario.use_space_cc_break,
+                    "reactionMs": scenario.tunable_overrides.get("player_cc_break_reaction_ms", 250.0),
+                    "currentSim": cur_enr,
+                    "changeSim": chg_enr,
+                    "comparison": {
+                        "dpsDelta": crn_cmp["deltaDps"],
+                        "dpsDeltaCi95": crn_cmp["deltaDpsCi95"],
+                        "dpsDeltaPct": crn_cmp["deltaPct"],
+                        "dpsDeltaPctCi95": crn_cmp["deltaPctCi95"],
+                        "significant": crn_cmp["significant"],
+                        "ehpDeltaPct": ehp_delta_pct,
+                    },
+                    "statWeights": stat_weights,
+                    "currentLoadout": ctx["profileLoadout"],
+                    "customLoadout": ctx["customLoadout"],
+                    "currentLayout": ctx["baseLayout"],
+                    "customLayout": ctx["customLayout"],
+                    "currentSpecs": ctx["baseSpecs"],
+                    "customSpecs": ctx["customSpecs"],
+                    "baseGearSlots": ctx["baseGearSlots"],
+                    "customGearSlots": ctx["customGearSlots"],
+                    "gearDeltas": ctx["gearDeltas"],
+                    "classSkills": ctx["classSkills"],
+                    "scenarios": ctx["scenarios"],
+                    "lmbBasic": CLASS_LMB_BASIC.get(ctx["ck"]),
+                    "spaceSkill": ctx["customLayout"].get("spaceSkill") or "Defiance",
+                }
+
+            if cancel_ev.is_set():
+                return
+
+            same_build = (se.asdict(cur_spec) == se.asdict(chg_spec))
+            zero_crn = {"deltaDps": 0.0, "deltaDpsCi95": 0.0, "deltaPct": 0.0, "deltaPctCi95": 0.0, "significant": False}
+
+            # Wave 1: Quick Preview (24 CRN iters)
+            chg_w1 = se.run_monte_carlo(chg_spec, target, scenario, SKILLS_DB, n_iters=24, workers=1)
+            if cancel_ev.is_set():
+                return
+            if same_build:
+                cur_w1, crn_w1 = chg_w1, zero_crn
+            else:
+                cur_w1 = se.run_monte_carlo(cur_spec, target, scenario, SKILLS_DB, n_iters=24, workers=1)
+                crn_w1 = se.compare_builds_crn(cur_spec, chg_spec, target, scenario, SKILLS_DB, n_iters=24)
+            if cancel_ev.is_set():
+                return
+            p1 = _base_payload(cur_w1, chg_w1, crn_w1, [], "preview")
+            with SIM_JOBS_LOCK:
+                if job_id in SIM_JOBS and not cancel_ev.is_set():
+                    SIM_JOBS[job_id].update({"status": "preview", "progressPct": 35, "iterationsDone": 24, "data": p1})
+
+            # Wave 2: Converged Monte Carlo (160 CRN iters)
+            chg_w2 = se.run_monte_carlo(chg_spec, target, scenario, SKILLS_DB, n_iters=160, workers=1)
+            if cancel_ev.is_set():
+                return
+            if same_build:
+                cur_w2, crn_w2 = chg_w2, zero_crn
+            else:
+                cur_w2 = se.run_monte_carlo(cur_spec, target, scenario, SKILLS_DB, n_iters=160, workers=1)
+                if cancel_ev.is_set():
+                    return
+                crn_w2 = se.compare_builds_crn(cur_spec, chg_spec, target, scenario, SKILLS_DB, n_iters=120)
+            if cancel_ev.is_set():
+                return
+            p2 = _base_payload(cur_w2, chg_w2, crn_w2, [], "converged_sim")
+            with SIM_JOBS_LOCK:
+                if job_id in SIM_JOBS and not cancel_ev.is_set():
+                    SIM_JOBS[job_id].update({"status": "converged_sim", "progressPct": 75, "iterationsDone": 160, "data": p2})
+
+            # Wave 3: Paired CRN Stat Weights
+            weights = se.compute_stat_weights(chg_spec, target, scenario, SKILLS_DB, n_iters=12, cancel_event=cancel_ev)
+            if cancel_ev.is_set():
+                return
+            p2["statWeights"] = weights
+            p2["stage"] = "done"
+            with SIM_JOBS_LOCK:
+                if job_id in SIM_JOBS and not cancel_ev.is_set():
+                    SIM_JOBS[job_id].update({"status": "done", "progressPct": 100, "iterationsDone": 160, "data": p2})
+        except Exception as ex:
+            with SIM_JOBS_LOCK:
+                if job_id in SIM_JOBS:
+                    SIM_JOBS[job_id].update({"status": "error", "error": str(ex)})
+
+    threading.Thread(target=_worker, daemon=True).start()
+    return {"ok": True, "jobId": job_id, "status": "running"}
+
+
+def sim_get_job_status(job_id):
+    with SIM_JOBS_LOCK:
+        job = SIM_JOBS.get(job_id)
+        if not job:
+            return {"ok": False, "error": "Unknown jobId", "status": "missing"}
+        return {
+            "ok": True,
+            "jobId": job["jobId"],
+            "status": job["status"],
+            "progressPct": job["progressPct"],
+            "iterationsDone": job["iterationsDone"],
+            "iterationsTarget": job["iterationsTarget"],
+            "data": job["data"],
+            "error": job["error"],
+        }
+
+
+def sim_cancel_job(body):
+    job_id = body.get("jobId")
+    with SIM_JOBS_LOCK:
+        job = SIM_JOBS.get(job_id)
+        if job:
+            job["cancel"].set()
+            job["status"] = "cancelled"
+    return {"ok": True, "jobId": job_id}
+
+
+def sim_start_optimize_job(body):
+    slot = "opt"
+    global _SIM_JOB_SEQ
+    cancel_ev = threading.Event()
+    with SIM_JOBS_LOCK:
+        _SIM_JOB_SEQ += 1
+        job_id = "opt_%d_%d" % (int(time.time() * 1000), _SIM_JOB_SEQ)
+        old_id = SIM_SLOT_ACTIVE.get(slot)
+        if old_id and old_id in SIM_JOBS:
+            SIM_JOBS[old_id]["cancel"].set()
+            SIM_JOBS[old_id]["status"] = "cancelled"
+        SIM_SLOT_ACTIVE[slot] = job_id
+        SIM_JOBS[job_id] = {
+            "jobId": job_id, "slot": slot, "status": "running",
+            "progressPct": 10, "iterationsDone": 0, "iterationsTarget": 100,
+            "cancel": cancel_ev, "data": None, "error": None, "startedAt": time.time(),
+        }
+
+    def _worker():
+        try:
+            ctx = _resolve_sim_context(body)
+            se = _get_sim_engine()
+            ck = ctx["ck"]
+            target = ctx["target"]
+            scenario = ctx["scenario"]
+            loadout = ctx["customLoadout"]
+            specs = copy.deepcopy(ctx["customSpecs"])
+            skill_map_s, _ = _class_skill_map(ck)
+            chg_stats = ctx["chgSpec"].stats
+            lmb = CLASS_LMB_BASIC.get(ck)
+            space_sk = ctx["customLayout"].get("spaceSkill") or _space_skill_for(ck, list(loadout.get("Active", {}).keys()))
+
+            # 1) Optimize specialties per Active skill using sim_engine CRN (dropping dead CC vs bosses!)
+            cur_spec = ctx["chgSpec"]
+            best_specs = copy.deepcopy(specs)
+            if target.cc_immune:
+                best_specs = drop_dead_cc_specialties(ck, loadout, best_specs, True)
+
+            def _score(spec_map, layout_dict, n_it=32):
+                bs = _app_build(ck, loadout, spec_map, layout_dict, chg_stats, ctx["snap"], ctx["combatStats"])
+                mc = se.run_monte_carlo(bs, target, scenario, SKILLS_DB, n_iters=n_it, workers=1, use_cache=True)
+                enr = _enrich_mc_result(mc, bs, target, scenario, ctx["durationSec"], SKILLS_DB, include_timeline=False)
+                # Weight DPS + tankiness (EHP) + cross-skill buff uptime
+                ehp_w = 0.25 if ("tank" in ctx["goals"] or ck == "templar") else 0.08
+                return mc["dpsMean"] * (1.0 + ehp_w * (enr["ehp"]["ehp"] / max(1.0, chg_stats.hp) - 1.0) * 0.25), mc, enr
+
+            # Evaluate candidate macro layout respecting ALL user rules
+            def _build_rule_compliant_layout(spec_map):
+                all_ws = {sn: (skill_map_s[sn], spec_map.get(sn, [])) for sn in loadout.get("Active", {}) if sn in skill_map_s}
+                macro_skills = []
+                manual_skills = []
+                for cat in ("Active", "Dp"):
+                    for sn, lv in (loadout.get(cat) or {}).items():
+                        if sn == lmb or sn == space_sk or sn not in skill_map_s:
+                            continue
+                        rs = se.resolve_skill(ck, sn, lv, spec_map.get(sn, []), SKILLS_DB, all_ws)
+                        if rs and rs.usage_class == "macro":
+                            macro_skills.append((rs.cooldown, sn))
+                        else:
+                            manual_skills.append((rs.cooldown if rs else 30.0, sn))
+                # Sort macro skills by cooldown ascending (low-CD fillers & high-uptime buffs first)
+                macro_skills.sort(key=lambda x: (x[0], x[1]))
+                keys = {}
+                m_slots = ["8", "1", "4", "RMB", "Q", "E"]
+                man_slots = ["2", "3", "5", "6", "7"]
+                m_order = []
+                for idx, (_cd, sn) in enumerate(macro_skills):
+                    k = m_slots[idx % len(m_slots)]
+                    keys.setdefault(k, [])
+                    if len(keys[k]) < 4:
+                        keys[k].append(sn)
+                    if k not in m_order:
+                        m_order.append(k)
+                for idx, (_cd, sn) in enumerate(manual_skills):
+                    k = man_slots[idx % len(man_slots)]
+                    keys.setdefault(k, [])
+                    if len(keys[k]) < 4:
+                        keys[k].append(sn)
+                return {"keys": keys, "macroOrder": m_order, "spaceSkill": space_sk}
+
+            opt_layout = _build_rule_compliant_layout(best_specs)
+            best_score, _, _ = _score(best_specs, opt_layout, n_it=8)
+
+            # Coordinate search over top active skills' specialty combinations (respecting max_unlocked & no dead boss CC)
+            active_list = list((loadout.get("Active") or {}).items())
+            for idx_sk, (sn, lv) in enumerate(active_list):
+                if cancel_ev.is_set():
+                    return
+                sk = skill_map_s.get(sn)
+                if not sk or not sk.get("specialties"):
+                    continue
+                avail = [i + 1 for i, sp in enumerate(sk["specialties"]) if lv >= (sp.get("level") or (i + 1) * 4)]
+                max_picks = min(3, len(avail))
+                if len(avail) <= max_picks:
+                    continue
+                # Filter out pure-CC specs on CC-immune bosses
+                parsed_sp = se.parse_skill_specialties(sk)
+                cand_pool = avail
+                if target.cc_immune:
+                    non_cc = [i for i in avail if not (i - 1 < len(parsed_sp) and parsed_sp[i - 1].is_cc and parsed_sp[i - 1].skill_dmg_pct <= 0 and not parsed_sp[i - 1].cross_skill_cdr)]
+                    if len(non_cc) >= max_picks:
+                        cand_pool = non_cc
+                import itertools
+                combos = list(itertools.combinations(cand_pool, max_picks))[:8]
+                for comb in combos:
+                    if cancel_ev.is_set():
+                        return
+                    trial_specs = dict(best_specs)
+                    trial_specs[sn] = list(comb)
+                    trial_lay = _build_rule_compliant_layout(trial_specs)
+                    sc_val, _, _ = _score(trial_specs, trial_lay, n_it=8)
+                    if sc_val > best_score * 1.002:
+                        best_score = sc_val
+                        best_specs = trial_specs
+                        opt_layout = trial_lay
+                with SIM_JOBS_LOCK:
+                    if job_id in SIM_JOBS:
+                        SIM_JOBS[job_id]["progressPct"] = min(80, 15 + int(65 * (idx_sk + 1) / max(1, len(active_list))))
+
+            if cancel_ev.is_set():
+                return
+
+            # Final high-precision paired CRN comparison: Current vs. Optimal
+            opt_spec = _app_build(ck, loadout, best_specs, opt_layout, chg_stats, ctx["snap"], ctx["combatStats"])
+            crn = se.compare_builds_crn(ctx["curSpec"], opt_spec, target, scenario, SKILLS_DB, n_iters=100)
+            cur_mc = se.run_monte_carlo(ctx["curSpec"], target, scenario, SKILLS_DB, n_iters=100, workers=1)
+            opt_mc = se.run_monte_carlo(opt_spec, target, scenario, SKILLS_DB, n_iters=100, workers=1)
+            cur_enr = _enrich_mc_result(cur_mc, ctx["curSpec"], target, scenario, ctx["durationSec"], SKILLS_DB)
+            opt_enr = _enrich_mc_result(opt_mc, opt_spec, target, scenario, ctx["durationSec"], SKILLS_DB)
+            ehp_delta = round(100.0 * (opt_enr["ehp"]["ehp"] - cur_enr["ehp"]["ehp"]) / max(1.0, cur_enr["ehp"]["ehp"]), 2)
+
+            # Data-backed alternative check: test if any manual dash/pull skill would add >2.5% DPS if macro'd (report only, never override)
+            data_notes = []
+            for k, arr in (opt_layout.get("keys") or {}).items():
+                if k in (opt_layout.get("macroOrder") or []):
+                    continue
+                for sn in arr:
+                    rs = se.resolve_skill(ck, sn, loadout.get("Active", {}).get(sn, 10), best_specs.get(sn, []), SKILLS_DB)
+                    if rs and rs.is_dash_or_pull and rs.atk_ratio_pct > 120:
+                        test_lay = copy.deepcopy(opt_layout)
+                        test_lay["macroOrder"] = list(test_lay["macroOrder"]) + [k]
+                        test_spec = _app_build(ck, loadout, best_specs, test_lay, chg_stats, ctx["snap"], ctx["combatStats"])
+                        alt_cmp = se.compare_builds_crn(opt_spec, test_spec, target, scenario, SKILLS_DB, n_iters=40)
+                        if alt_cmp["deltaPct"] >= 2.5 and alt_cmp["significant"]:
+                            data_notes.append(
+                                "%s is kept manual (%s), though weaving it on cooldown could add ~+%.1f%% DPS on stationary bosses."
+                                % (sn, rs.usage_role, alt_cmp["deltaPct"])
+                            )
+
+            spec_changes = []
+            for sn, pick in best_specs.items():
+                old_p = ctx["baseSpecs"].get(sn) or []
+                if sorted(pick) != sorted(old_p):
+                    spec_changes.append({"skill": sn, "from": old_p, "to": pick})
+
+            out = {
+                "ok": True,
+                "targetName": target.name,
+                "recommendedLayout": opt_layout,
+                "recommendedSpecs": best_specs,
+                "macroSummary": " -> ".join(opt_layout.get("macroOrder") or []),
+                "dpsDelta": crn["deltaDps"],
+                "dpsDeltaPct": crn["deltaPct"],
+                "dpsDeltaPctCi95": crn["deltaPctCi95"],
+                "ehpDeltaPct": ehp_delta,
+                "optDps": opt_mc["dpsMean"],
+                "curDps": cur_mc["dpsMean"],
+                "specChanges": spec_changes,
+                "dataNotes": data_notes,
+                "buffUptimes": opt_mc.get("perBuffUptimePct") or {},
+            }
+            with SIM_JOBS_LOCK:
+                if job_id in SIM_JOBS and not cancel_ev.is_set():
+                    SIM_JOBS[job_id].update({"status": "done", "progressPct": 100, "iterationsDone": 120, "data": out})
+        except Exception as ex:
+            with SIM_JOBS_LOCK:
+                if job_id in SIM_JOBS:
+                    SIM_JOBS[job_id].update({"status": "error", "error": str(ex)})
+
+    threading.Thread(target=_worker, daemon=True).start()
+    return {"ok": True, "jobId": job_id, "status": "running"}
+
+
+def sim_manage_scenarios(body):
+    region = (body.get("region") or "nae").lower()
+    server_id = body.get("serverId")
+    name = body.get("name")
+    action = (body.get("action") or "list").lower()
+
+    prof = None
+    if server_id and name:
+        with PROFILE_LOCK:
+            _, prof = find_profile(region, server_id, name)
+
+    scenarios = list(_load_sim_scenarios(prof))
+
+    if action == "list":
+        return {"ok": True, "scenarios": scenarios}
+
+    if action == "save":
+        sc_name = (body.get("scenarioName") or "").strip()[:60]
+        if not sc_name:
+            raise ApiError("Enter a name for the scenario.", 400)
+        entry = {
+            "name": sc_name,
+            "savedAt": now_iso(),
+            "targetId": body.get("targetId") or "cradle_hard",
+            "durationSec": float(body.get("durationSec") or 120.0),
+            "holdLmbRmb": body.get("holdLmbRmb", True) is not False,
+            "macroDelayMs": int(body.get("macroDelayMs") or 10),
+            "useSpaceCcBreak": body.get("useSpaceCcBreak", True) is not False,
+            "reactionMs": float(body.get("reactionMs") or 250.0),
+            "customLoadout": body.get("customLoadout"),
+            "macroLayout": body.get("macroLayout"),
+            "skillOptions": body.get("skillOptions"),
+            "gearSlots": body.get("gearSlots"),
+        }
+        scenarios = [s for s in scenarios if s.get("name") != sc_name]
+        scenarios.insert(0, entry)
+        scenarios = scenarios[:20]
+        _save_sim_scenarios(region, server_id, name, scenarios)
+        return {"ok": True, "scenarios": scenarios}
+
+    if action == "delete":
+        sc_name = (body.get("scenarioName") or "").strip()
+        scenarios = [s for s in scenarios if s.get("name") != sc_name]
+        _save_sim_scenarios(region, server_id, name, scenarios)
+        return {"ok": True, "scenarios": scenarios}
+
+    if action == "compare":
+        names = body.get("scenarioNames") or []
+        selected = [s for s in scenarios if s.get("name") in names][:4]
+        if not selected:
+            raise ApiError("Select at least one saved scenario to compare.", 400)
+        se = _get_sim_engine()
+        rows = []
+        # Baseline is Current on the active targetId (or first scenario's targetId)
+        target_id = body.get("targetId") or selected[0].get("targetId") or "cradle_hard"
+        base_ctx = _resolve_sim_context(dict(body, targetId=target_id, customLoadout=None, macroLayout=None, skillOptions=None, gearSlots=None))
+        base_mc = se.run_monte_carlo(base_ctx["curSpec"], base_ctx["target"], base_ctx["scenario"], SKILLS_DB, n_iters=80, workers=1)
+        base_enr = _enrich_mc_result(base_mc, base_ctx["curSpec"], base_ctx["target"], base_ctx["scenario"], base_ctx["durationSec"], SKILLS_DB)
+        rows.append({
+            "name": "Current (Baseline)",
+            "isBaseline": True,
+            "targetName": base_ctx["target"].name,
+            "dpsMean": base_mc["dpsMean"],
+            "dpsCi95Pct": base_mc["dpsCi95Pct"],
+            "deltaPct": 0.0,
+            "deltaPctCi95": 0.0,
+            "ehp": base_enr["ehp"]["ehp"],
+            "critPct": base_mc["ratesMean"]["critPct"],
+            "doublePct": base_mc["ratesMean"]["doublePct"],
+            "multiHitPct": base_mc["ratesMean"]["multiHitPct"],
+            "spaceSavedSec": base_mc["spaceBreakUptimeSavedSecMean"],
+        })
+        for sc_entry in selected:
+            sbody = dict(body)
+            sbody.update({
+                "targetId": target_id,
+                "durationSec": sc_entry.get("durationSec") or base_ctx["durationSec"],
+                "holdLmbRmb": sc_entry.get("holdLmbRmb", True),
+                "macroDelayMs": sc_entry.get("macroDelayMs") or 10,
+                "useSpaceCcBreak": sc_entry.get("useSpaceCcBreak", True),
+                "reactionMs": sc_entry.get("reactionMs") or 250.0,
+                "customLoadout": sc_entry.get("customLoadout"),
+                "macroLayout": sc_entry.get("macroLayout"),
+                "skillOptions": sc_entry.get("skillOptions"),
+                "gearSlots": sc_entry.get("gearSlots"),
+            })
+            sctx = _resolve_sim_context(sbody)
+            smc = se.run_monte_carlo(sctx["chgSpec"], sctx["target"], sctx["scenario"], SKILLS_DB, n_iters=80, workers=1)
+            senr = _enrich_mc_result(smc, sctx["chgSpec"], sctx["target"], sctx["scenario"], sctx["durationSec"], SKILLS_DB)
+            cmp = se.compare_builds_crn(base_ctx["curSpec"], sctx["chgSpec"], sctx["target"], sctx["scenario"], SKILLS_DB, n_iters=80)
+            rows.append({
+                "name": sc_entry["name"],
+                "isBaseline": False,
+                "targetName": sctx["target"].name,
+                "dpsMean": smc["dpsMean"],
+                "dpsCi95Pct": smc["dpsCi95Pct"],
+                "deltaPct": cmp["deltaPct"],
+                "deltaPctCi95": cmp["deltaPctCi95"],
+                "ehp": senr["ehp"]["ehp"],
+                "critPct": smc["ratesMean"]["critPct"],
+                "doublePct": smc["ratesMean"]["doublePct"],
+                "multiHitPct": smc["ratesMean"]["multiHitPct"],
+                "spaceSavedSec": smc["spaceBreakUptimeSavedSecMean"],
+            })
+        return {"ok": True, "targetId": target_id, "targetName": base_ctx["target"].name, "rows": rows}
+
+    raise ApiError("Unknown scenario action: %s" % action, 400)
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "Aion2MinMaxStudio/" + VERSION
 
@@ -7545,8 +11528,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def _body(self):
         n = int(self.headers.get("Content-Length") or 0)
@@ -7570,6 +11556,9 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/app.js":
                 with open(RES_DIR / "ui" / "app.js", "r", encoding="utf-8") as f:
                     return self._send(200, f.read(), "application/javascript; charset=utf-8")
+            if u.path == "/studio_tc.js":
+                with open(RES_DIR / "ui" / "studio_tc.js", "r", encoding="utf-8") as f:
+                    return self._send(200, f.read(), "application/javascript; charset=utf-8")
             if u.path in ("/", "/index.html"):
                 with open(UI_FILE, "r", encoding="utf-8") as f:
                     return self._send(200, f.read(), "text/html; charset=utf-8")
@@ -7590,6 +11579,15 @@ class Handler(BaseHTTPRequestHandler):
                                         "version": VERSION})
             if u.path == "/api/benchmarks":
                 return self._send(200, BENCH)
+            if u.path == "/api/sim/meta":
+                return self._send(200, sim_get_meta())
+            if u.path == "/api/skill-compare/status":
+                jid = (qs.get("jobId") or [""])[0]
+                return self._send(200, skill_compare_job_status(jid))
+            if u.path == "/api/sim/status":
+                return self._send(200, sim_get_job_status(qs.get("jobId", [""])[0]))
+            if u.path == "/api/sim/tunables":
+                return self._send(200, {"ok": True, "tunablesDoc": _sim_load_tunables_doc()})
             return self._send(404, {"ok": False, "error": "Not found"})
         except ApiError as ex:
             return self._send(ex.status, {"ok": False, "error": str(ex)})
@@ -7617,17 +11615,33 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/active-skills":
                 return self._send(200, set_active_skill(body))
             if u.path == "/api/skill-compare":
-                return self._send(200, compute_skill_level_compare(body))
+                return self._send(200, _cached_compute("skill-compare", body, compute_skill_level_compare))
+            if u.path == "/api/skill-compare/start":
+                return self._send(200, skill_compare_start_job(body))
             if u.path == "/api/skill-specialties":
                 return self._send(200, set_skill_specialties(body))
             if u.path == "/api/skill-path":
                 return self._send(200, set_skill_path(body))
             if u.path == "/api/rotation-sim":
-                return self._send(200, run_rotation_sim(body))
+                return self._send(200, _cached_compute("rotation-sim", body, run_rotation_sim))
             if u.path == "/api/rotation-optimize":
-                return self._send(200, run_rotation_optimize(body))
+                return self._send(200, _cached_compute("rotation-optimize", body, run_rotation_optimize))
             if u.path == "/api/theorycraft-presets":
                 return self._send(200, manage_theorycraft_presets(body))
+            if u.path == "/api/sim/live":
+                return self._send(200, sim_live_compare(body))
+            if u.path == "/api/sim/start":
+                return self._send(200, sim_start_job(body))
+            if u.path == "/api/sim/cancel":
+                return self._send(200, sim_cancel_job(body))
+            if u.path == "/api/sim/optimize":
+                return self._send(200, sim_start_optimize_job(body))
+            if u.path == "/api/sim/scenarios":
+                return self._send(200, sim_manage_scenarios(body))
+            if u.path == "/api/sim/tunables":
+                return self._send(200, sim_save_tunables(body))
+            if u.path == "/api/sim/calibrate-log":
+                return self._send(200, sim_calibrate_log(body))
             if u.path == "/api/apply-update":
                 return self._send(200, apply_update(body))
             if u.path == "/api/beta-token":

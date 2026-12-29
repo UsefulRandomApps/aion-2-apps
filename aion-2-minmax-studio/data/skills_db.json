@@ -18322,6 +18322,2616 @@
         "desc": "Selects a target within 20m and deals 167% ATK + 986 damage to up to 4 enemies within 4m of the target with a 30% chance to inflict Stun for 3s. 100% chance to inflict Stun on NPC targets. Increases Defense and all Element Tolerance by up to 80% proportional to the number of targets hit. Unaffected by cooldown reduction effects from skills.",
         "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_CO_SKILL_003.png"
       }
+    ],
+    "brawler": [
+      {
+        "name": "Flurry",
+        "category": "Active",
+        "learnLevel": 1,
+        "cooldown": 0,
+        "mp": 0,
+        "castTime": 0,
+        "range": 4,
+        "targets": 4,
+        "charges": 1,
+        "atkRatio": 45.6,
+        "flatDmg": 53,
+        "damageBase": 1158,
+        "damagePerLevel": 46,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "aoe"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 8,
+            "text": "+20% Rage restored",
+            "effect": {
+              "type": "mp_restore",
+              "value": 20
+            }
+          },
+          {
+            "level": 8,
+            "text": "Absorbs 0.7% HP",
+            "effect": {
+              "type": "heal_or_sustain",
+              "value": 0.7
+            }
+          },
+          {
+            "level": 8,
+            "text": "+50% Multi-Hit Chance on hit",
+            "effect": {
+              "type": "dmg_pct",
+              "value": 32.5
+            }
+          },
+          {
+            "level": 12,
+            "text": "+30% skill Critical Hit",
+            "effect": {
+              "type": "crit_pct",
+              "value": 30
+            }
+          },
+          {
+            "level": 16,
+            "text": "+3% Critical Damage Boost for 10s on hit [Up to 5 stacks]",
+            "effect": {
+              "type": "dmg_pct",
+              "value": 3
+            }
+          }
+        ],
+        "desc": "Deals 45.6% ATK + 53 per hit (3 hits) damage to up to 4 enemies within 4m and restores 10 Rage.",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_001.png",
+        "rageOnCast": 10,
+        "estimated": [
+          "Per-level damage growth"
+        ],
+        "defaultPriority": 100
+      },
+      {
+        "name": "Roundhouse",
+        "category": "Active",
+        "learnLevel": 1,
+        "cooldown": 0,
+        "mp": 0,
+        "castTime": 0,
+        "range": 4,
+        "targets": 4,
+        "charges": 1,
+        "atkRatio": 82.5,
+        "flatDmg": 79,
+        "damageBase": 2096,
+        "damagePerLevel": 84,
+        "stagger": 2,
+        "enmity": false,
+        "tags": [
+          "aoe"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 8,
+            "text": "+200 Block while using skill",
+            "effect": {
+              "type": "defensive",
+              "value": 200
+            }
+          },
+          {
+            "level": 8,
+            "text": "Up to +12% damage when less targets hit",
+            "effect": {
+              "type": "dmg_pct",
+              "value": 12
+            }
+          },
+          {
+            "level": 8,
+            "text": "+10% skill Critical Hit",
+            "effect": {
+              "type": "crit_pct",
+              "value": 10
+            }
+          },
+          {
+            "level": 12,
+            "text": "+20% Skill Speed",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 16,
+            "text": "-1s [Chain Fist] cooldown on hit while in [Rampage]",
+            "effect": {
+              "type": "cd_reduction",
+              "value": 1
+            }
+          }
+        ],
+        "desc": "Deals 82.5% ATK + 79 per hit (3 hits) damage to up to 4 enemies within 4m. 2 Stagger Gauge Damage",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_004.png",
+        "estimated": [
+          "Per-level damage growth"
+        ],
+        "defaultPriority": 92,
+        "pveDamageModifierPct": 10
+      },
+      {
+        "name": "Rampage",
+        "category": "Active",
+        "learnLevel": 1,
+        "cooldown": 15,
+        "mp": 0,
+        "castTime": 0,
+        "range": 0,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 0,
+        "flatDmg": 0,
+        "damageBase": 0,
+        "damagePerLevel": 0,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "buff"
+        ],
+        "buffs": [
+          {
+            "stat": "combat_speed_pct",
+            "valuePct": 15,
+            "duration": 10,
+            "target": "self"
+          },
+          {
+            "stat": "front_attack_dmg_pct",
+            "valuePct": 15,
+            "duration": 10,
+            "target": "self",
+            "perLevel": 0.2
+          },
+          {
+            "stat": "pve_dmg_boost_pct",
+            "valuePct": 10,
+            "duration": 10,
+            "target": "self"
+          },
+          {
+            "stat": "pvp_dmg_boost_pct",
+            "valuePct": 5,
+            "duration": 10,
+            "target": "self"
+          },
+          {
+            "stat": "pve_tol_pct",
+            "valuePct": 20,
+            "duration": 10,
+            "target": "self"
+          }
+        ],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 8,
+            "text": "+5% PvE Damage Boost and +2.5% PvP Damage Boost increase",
+            "effect": {
+              "type": "dmg_pct",
+              "value": 5
+            }
+          },
+          {
+            "level": 8,
+            "text": "+20% Status Effect Resist",
+            "effect": {
+              "type": "defensive",
+              "value": 20
+            }
+          },
+          {
+            "level": 8,
+            "text": "+5% Double Chance",
+            "effect": {
+              "type": "dmg_pct",
+              "value": 5
+            }
+          },
+          {
+            "level": 12,
+            "text": "-50% Rage consumed while Incapacitated",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 16,
+            "text": "Grants Martial Spirit for 3s on use",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          }
+        ],
+        "desc": "Begins to Rampage. Rampage consumes Rage every second and ends when Rage reaches 0. [Rampage] Increases Combat Speed by 15% Increases Front Attack Damage Boost by 15% Increases PvE Damage Boost by 10% Increases PvP Damage Boost by 5% Increases PvE Damage Tolerance by 20% Applies Rampage effects to all skills Mobile",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_013.png",
+        "defaultStigmaSlots": 6,
+        "resourceStance": {
+          "resource": "rage",
+          "buff": "Rampage",
+          "max": 1000,
+          "drainPerSec": 100,
+          "startFraction": 1,
+          "maxPassive": "Massive Rage",
+          "maxBonus": 25,
+          "estimated": true
+        },
+        "estimated": [],
+        "specialtyEffects": {
+          "Grants Martial Spirit for 3s on use": [
+            {
+              "buffName": "Martial Spirit",
+              "stat": "skill:Exploding Fist",
+              "valuePct": 120,
+              "duration": 3
+            },
+            {
+              "buffName": "Martial Spirit",
+              "stat": "skill:Ascending Blow",
+              "valuePct": 120,
+              "duration": 3
+            }
+          ],
+          "+5% Double Chance": [
+            {
+              "buffName": "Rampage",
+              "stat": "double_chance_pct",
+              "valuePct": 5,
+              "duration": 10
+            }
+          ],
+          "+5% PvE Damage Boost and +2.5% PvP Damage Boost increase": [
+            {
+              "buffName": "Rampage",
+              "stat": "pve_dmg_boost_pct",
+              "valuePct": 5,
+              "duration": 10
+            },
+            {
+              "buffName": "Rampage",
+              "stat": "pvp_dmg_boost_pct",
+              "valuePct": 2.5,
+              "duration": 10
+            }
+          ]
+        },
+        "defaultPriority": 99
+      },
+      {
+        "name": "Whirlwind",
+        "category": "Active",
+        "learnLevel": 3,
+        "cooldown": 20,
+        "mp": 0,
+        "castTime": 0,
+        "range": 20,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 100,
+        "flatDmg": 106,
+        "damageBase": 2540,
+        "damagePerLevel": 102,
+        "stagger": 10,
+        "enmity": false,
+        "tags": [
+          "mobility",
+          "burst"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 8,
+            "text": "Restores 100 Rage on hit",
+            "effect": {
+              "type": "mp_restore",
+              "value": 100
+            }
+          },
+          {
+            "level": 8,
+            "text": "-20% target Status Effect Resist for 5s on landing [Whirlwind]",
+            "effect": {
+              "type": "defensive",
+              "value": 20
+            }
+          },
+          {
+            "level": 8,
+            "text": "Changes [Whirlwind][Rampage] to a single-target skill, +20% damage per hit [Up to +100%]",
+            "effect": {
+              "type": "dmg_pct",
+              "value": 20
+            }
+          },
+          {
+            "level": 12,
+            "text": "Rushes to front of target",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 16,
+            "text": "Ignores Block and Evasion",
+            "effect": {
+              "type": "defensive",
+              "value": 1
+            }
+          }
+        ],
+        "desc": "Rushes at a target within 20m and deals 100% ATK + 106 damage.",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_007.png",
+        "stanceVariants": {
+          "Rampage": {
+            "atk": 100,
+            "flat": 106,
+            "hits": 1,
+            "chain": "Phantom Kick"
+          }
+        },
+        "estimated": [
+          "Per-level damage growth"
+        ],
+        "defaultPriority": 93
+      },
+      {
+        "name": "Chain Fist",
+        "category": "Active",
+        "learnLevel": 4,
+        "cooldown": 10,
+        "mp": 0,
+        "castTime": 0,
+        "range": 4,
+        "targets": 4,
+        "charges": 1,
+        "atkRatio": 136.13,
+        "flatDmg": 144,
+        "damageBase": 3458,
+        "damagePerLevel": 138,
+        "stagger": 5,
+        "enmity": false,
+        "tags": [
+          "aoe"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 8,
+            "text": "+1% HP absorbed",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 8,
+            "text": "Restores 10 Rage on hit while [Normal]",
+            "effect": {
+              "type": "mp_restore",
+              "value": 10
+            }
+          },
+          {
+            "level": 8,
+            "text": "+20% damage on landing as a Front Attack",
+            "effect": {
+              "type": "dmg_pct",
+              "value": 20
+            }
+          },
+          {
+            "level": 12,
+            "text": "+20% skill speed",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 16,
+            "text": "Critical Hit on hit while in [Rampage]",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          }
+        ],
+        "desc": "Triggers on landing a Critical Hit, dealing 136.13% ATK + 144 damage to up to 4 enemies within 4m and absorbing 0.5% HP.",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_042.png",
+        "freeDuring": [
+          "Rampage"
+        ],
+        "estimated": [
+          "Per-level damage growth"
+        ],
+        "stanceCrit": [
+          "Rampage"
+        ],
+        "stanceCritSpecialty": "Critical Hit on hit while in [Rampage]",
+        "defaultPriority": 94
+      },
+      {
+        "name": "Typhoon Flurry",
+        "category": "Active",
+        "learnLevel": 5,
+        "cooldown": 0,
+        "mp": 0,
+        "castTime": 0,
+        "range": 4,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 82.5,
+        "flatDmg": 124,
+        "damageBase": 2096,
+        "damagePerLevel": 84,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 8,
+            "text": "Absorbs 5% HP",
+            "effect": {
+              "type": "heal_or_sustain",
+              "value": 5
+            }
+          },
+          {
+            "level": 8,
+            "text": "Restores 16 Rage on hit",
+            "effect": {
+              "type": "mp_restore",
+              "value": 16
+            }
+          },
+          {
+            "level": 8,
+            "text": "Changes to mobile skill",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 12,
+            "text": "Multi-Hit on hit",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 16,
+            "text": "-0.5s all Mastery skill cooldowns on hit",
+            "effect": {
+              "type": "cd_reduction",
+              "value": 0.5
+            }
+          }
+        ],
+        "desc": "Deals 82.5% ATK + 124 per hit (4 hits) damage to a target afflicted with Stagger within 4m. Reduces [Exploding Fist] and [Ascending Blow] cooldown by 1s on hit.",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_025.png",
+        "estimated": [
+          "Per-level damage growth"
+        ],
+        "defaultPriority": 91
+      },
+      {
+        "name": "Sweeping Kick",
+        "category": "Active",
+        "learnLevel": 7,
+        "cooldown": 10,
+        "mp": 0,
+        "castTime": 0,
+        "range": 4,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 330,
+        "flatDmg": 648,
+        "damageBase": 8382,
+        "damagePerLevel": 335,
+        "stagger": 7,
+        "enmity": false,
+        "tags": [
+          "cc"
+        ],
+        "buffs": [
+          {
+            "stat": "skill:Exploding Fist",
+            "valuePct": 120,
+            "duration": 3,
+            "target": "self",
+            "buffName": "Martial Spirit"
+          },
+          {
+            "stat": "skill:Ascending Blow",
+            "valuePct": 120,
+            "duration": 3,
+            "target": "self",
+            "buffName": "Martial Spirit"
+          }
+        ],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 8,
+            "text": "+25% Stun Chance",
+            "effect": {
+              "type": "cc",
+              "value": 25
+            }
+          },
+          {
+            "level": 8,
+            "text": "+50% damage to targets with Incapacitated Immunity",
+            "effect": {
+              "type": "dmg_pct",
+              "value": 50
+            }
+          },
+          {
+            "level": 8,
+            "text": "Changes to AoE skill",
+            "effect": {
+              "type": "aoe_or_range",
+              "value": 1
+            }
+          },
+          {
+            "level": 12,
+            "text": "Multi-Hit on hit",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 16,
+            "text": "10% chance to reset cooldown on Block, 100% chance to reset cooldown on Block from [Focused Block]",
+            "effect": {
+              "type": "reset_self",
+              "value": 1
+            }
+          }
+        ],
+        "desc": "Triggers on Block, dealing 330% ATK + 648 per hit (2 hits) damage to a target within 4m with a 50% chance to inflict Stun for 2s. 100% chance to inflict Stun on NPC targets. Grants Martial Spirit for 3s on hit. Martial Spirit: Increases [Exploding Fist] and [Ascending Blow] damage by 120% 7 Stagger Gauge Damage",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_017.png",
+        "estimated": [
+          "Per-level damage growth"
+        ],
+        "defaultPriority": 96
+      },
+      {
+        "name": "Ground Smash",
+        "category": "Active",
+        "learnLevel": 8,
+        "cooldown": 15,
+        "mp": 0,
+        "castTime": 0,
+        "range": 4,
+        "targets": 4,
+        "charges": 1,
+        "atkRatio": 180,
+        "flatDmg": 353,
+        "damageBase": 4572,
+        "damagePerLevel": 183,
+        "stagger": 10,
+        "enmity": false,
+        "tags": [
+          "aoe",
+          "cc",
+          "burst"
+        ],
+        "buffs": [
+          {
+            "stat": "skill:Exploding Fist",
+            "valuePct": 120,
+            "duration": 3,
+            "target": "self",
+            "buffName": "Martial Spirit"
+          },
+          {
+            "stat": "skill:Ascending Blow",
+            "valuePct": 120,
+            "duration": 3,
+            "target": "self",
+            "buffName": "Martial Spirit"
+          }
+        ],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 8,
+            "text": "Up to +20% damage when more targets hit",
+            "effect": {
+              "type": "dmg_pct",
+              "value": 20
+            }
+          },
+          {
+            "level": 8,
+            "text": "+30% skill speed",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 8,
+            "text": "Pulls nearby enemies toward the target",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 12,
+            "text": "+25% Stun Chance while in [Normal]",
+            "effect": {
+              "type": "cc",
+              "value": 25
+            }
+          },
+          {
+            "level": 16,
+            "text": "+1 consecutive use",
+            "effect": {
+              "type": "extra_use",
+              "value": 1
+            }
+          }
+        ],
+        "desc": "Selects a target within 4m and deals 180% ATK + 353 damage to up to 4 enemies nearby and absorbs 7% HP. Has a 50% chance to inflict Stun for 2s. Grants Martial Spirit to the caster for 3s on hit. 100% chance to inflict Stun on NPC targets. Martial Spirit: Increases [Exploding Fist] and [Ascending Blow] damage by 120%",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_009.png",
+        "estimated": [
+          "Per-level damage growth"
+        ],
+        "defaultPriority": 95,
+        "pveDamageModifierPct": 20
+      },
+      {
+        "name": "Shoulder Tackle",
+        "category": "Active",
+        "learnLevel": 10,
+        "cooldown": 20,
+        "mp": 0,
+        "castTime": 0,
+        "range": 10,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 105,
+        "flatDmg": 277,
+        "damageBase": 2667,
+        "damagePerLevel": 107,
+        "stagger": 10,
+        "enmity": false,
+        "tags": [
+          "mobility",
+          "cc",
+          "burst"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 8,
+            "text": "Restores 300 Stamina on hit",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 8,
+            "text": "+10m range",
+            "effect": {
+              "type": "aoe_or_range",
+              "value": 10
+            }
+          },
+          {
+            "level": 8,
+            "text": "Breaks target's Protective Shield",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 12,
+            "text": "-10s cooldown",
+            "effect": {
+              "type": "cd_reduction",
+              "value": 10
+            }
+          },
+          {
+            "level": 16,
+            "text": "+25% Stun Chance",
+            "effect": {
+              "type": "cc",
+              "value": 25
+            }
+          }
+        ],
+        "desc": "Rushes to a target within 10m and deals 105% ATK + 277 damage with a 30% chance to inflict Stun for 3s after using [Dodge] or while flying. Restores 50 Rage. 100% chance to inflict Stun on NPC targets. 10 Stagger Gauge Damage",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_023.png",
+        "rageOnCast": 50,
+        "estimated": [
+          "Per-level damage growth"
+        ]
+      },
+      {
+        "name": "Exploding Fist",
+        "category": "Active",
+        "learnLevel": 12,
+        "cooldown": 10,
+        "mp": 0,
+        "castTime": 0.5,
+        "range": 4,
+        "targets": 4,
+        "charges": 1,
+        "atkRatio": 405,
+        "flatDmg": 1069,
+        "damageBase": 10287,
+        "damagePerLevel": 411,
+        "stagger": 10,
+        "enmity": false,
+        "tags": [
+          "aoe"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 8,
+            "text": "+20% Rage restored",
+            "effect": {
+              "type": "mp_restore",
+              "value": 20
+            }
+          },
+          {
+            "level": 8,
+            "text": "+10% Front Attack Damage Boost for 10s on landing [Exploding Fist]",
+            "effect": {
+              "type": "dmg_pct",
+              "value": 10
+            }
+          },
+          {
+            "level": 8,
+            "text": "Absorbs 3% HP",
+            "effect": {
+              "type": "heal_or_sustain",
+              "value": 3
+            }
+          },
+          {
+            "level": 12,
+            "text": "Ignores Block and Evasion",
+            "effect": {
+              "type": "defensive",
+              "value": 1
+            }
+          },
+          {
+            "level": 16,
+            "text": "+50% damage to targets with Incapacitated Immunity",
+            "effect": {
+              "type": "dmg_pct",
+              "value": 50
+            }
+          }
+        ],
+        "desc": "Deals 405% ATK + 1069 damage to up to 4 enemies within 4m and restores 100-300 Rage. Increases damage by 120% while Martial Spirit is active. Max 3 Charge Levels",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_020.png",
+        "estimated": [
+          "Charge time and per-level damage growth",
+          "Rampage damage per hit"
+        ],
+        "rageOnCast": 300,
+        "stanceVariants": {
+          "Rampage": {
+            "atk": 405,
+            "flat": 1069,
+            "hits": 2,
+            "instant": true
+          }
+        },
+        "specialtyEffects": {
+          "+10% Front Attack Damage Boost for 10s on landing [Exploding Fist]": [
+            {
+              "buffName": "Exploding Fist",
+              "stat": "front_attack_dmg_pct",
+              "valuePct": 10,
+              "duration": 10
+            }
+          ]
+        },
+        "defaultPriority": 98
+      },
+      {
+        "name": "Ascending Blow",
+        "category": "Active",
+        "learnLevel": 14,
+        "cooldown": 10,
+        "mp": 0,
+        "castTime": 0.5,
+        "range": 4,
+        "targets": 4,
+        "charges": 1,
+        "atkRatio": 340.2,
+        "flatDmg": 1178,
+        "damageBase": 8641,
+        "damagePerLevel": 346,
+        "stagger": 15,
+        "enmity": false,
+        "tags": [
+          "aoe",
+          "cc"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 8,
+            "text": "Changes to rush skill and +16m range",
+            "effect": {
+              "type": "aoe_or_range",
+              "value": 16
+            }
+          },
+          {
+            "level": 8,
+            "text": "+20% skill Critical Hit",
+            "effect": {
+              "type": "crit_pct",
+              "value": 20
+            }
+          },
+          {
+            "level": 8,
+            "text": "+30% skill Accuracy",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 12,
+            "text": "Up to +20% damage when less targets hit",
+            "effect": {
+              "type": "dmg_pct",
+              "value": 20
+            }
+          },
+          {
+            "level": 16,
+            "text": "+50% damage to targets with Incapacitated Immunity",
+            "effect": {
+              "type": "dmg_pct",
+              "value": 50
+            }
+          }
+        ],
+        "desc": "Deals 340.2% ATK + 1178 damage to up to 4 enemies within 4m. Has a 50% chance to inflict Airborne for 3s when fully charged. Increases damage by 120% while Martial Spirit is active. 100% chance to inflict Airborne on NPC targets. Max 3 Charge Levels",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_016.png",
+        "estimated": [
+          "Charge time and per-level damage growth"
+        ],
+        "stanceVariants": {
+          "Rampage": {
+            "atk": 340.2,
+            "flat": 1178,
+            "hits": 1,
+            "instant": true
+          }
+        },
+        "defaultPriority": 97
+      },
+      {
+        "name": "Defiance",
+        "category": "Active",
+        "learnLevel": 16,
+        "cooldown": 60,
+        "mp": 0,
+        "castTime": 0,
+        "range": 0,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 0,
+        "flatDmg": 0,
+        "damageBase": 0,
+        "damagePerLevel": 0,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "buff",
+          "cleanse",
+          "defensive"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 8,
+            "text": "Adds [Relentless Kick] Chain Skill",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 8,
+            "text": "Restores 1000 Stamina on using [Defiance]",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 8,
+            "text": "Restores 20% HP on using [Defiance]",
+            "effect": {
+              "type": "heal_or_sustain",
+              "value": 20
+            }
+          },
+          {
+            "level": 12,
+            "text": "+2s Tenacity duration",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 16,
+            "text": "+50% PvE Damage Tolerance and +25% PvP Damage Tolerance for Tenacity duration",
+            "effect": {
+              "type": "defensive",
+              "value": 50
+            }
+          }
+        ],
+        "desc": "Removes Stun, Knockdown, Airborne, Grab, Frost, and Fear from the caster and grants Tenacity for 5s. Tenacity: Grants Status Effect Immunity Unaffected by cooldown reduction effects from skills.",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_CO_SKILL_002.png",
+        "estimated": []
+      },
+      {
+        "name": "Torrent",
+        "category": "Active",
+        "learnLevel": 23,
+        "cooldown": 0,
+        "mp": 0,
+        "castTime": 0,
+        "range": 4,
+        "targets": 4,
+        "charges": 1,
+        "atkRatio": 50.4,
+        "flatDmg": 55,
+        "damageBase": 1280,
+        "damagePerLevel": 51,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "aoe",
+          "chain_stage"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [],
+        "desc": "Deals 50.4% ATK + 55 per hit (2 hits) damage to up to 4 enemies within 4m and restores 10 Rage.",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_001.png",
+        "rageOnCast": 10,
+        "estimated": [
+          "Per-level damage growth"
+        ]
+      },
+      {
+        "name": "Beatdown",
+        "category": "Active",
+        "learnLevel": 23,
+        "cooldown": 0,
+        "mp": 0,
+        "castTime": 0,
+        "range": 4,
+        "targets": 4,
+        "charges": 1,
+        "atkRatio": 57.6,
+        "flatDmg": 60,
+        "damageBase": 1463,
+        "damagePerLevel": 59,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "aoe",
+          "chain_stage"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [],
+        "desc": "Deals 57.6% ATK + 60 per hit (2 hits) damage to up to 4 enemies within 4m and restores 10 Rage.",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_001.png",
+        "rageOnCast": 10,
+        "estimated": [
+          "Per-level damage growth"
+        ]
+      },
+      {
+        "name": "Cross Hook",
+        "category": "Active",
+        "learnLevel": 23,
+        "cooldown": 0,
+        "mp": 0,
+        "castTime": 0,
+        "range": 4,
+        "targets": 4,
+        "charges": 1,
+        "atkRatio": 96.25,
+        "flatDmg": 86,
+        "damageBase": 2445,
+        "damagePerLevel": 98,
+        "stagger": 2,
+        "enmity": false,
+        "tags": [
+          "aoe",
+          "chain_stage"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [],
+        "desc": "Deals 96.25% ATK + 86 per hit (2 hits) damage to up to 4 enemies within 4m. 2 Stagger Gauge Damage",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_004.png",
+        "estimated": [
+          "Per-level damage growth"
+        ],
+        "pveDamageModifierPct": 10
+      },
+      {
+        "name": "Haymaker",
+        "category": "Active",
+        "learnLevel": 23,
+        "cooldown": 0,
+        "mp": 0,
+        "castTime": 0,
+        "range": 4,
+        "targets": 4,
+        "charges": 1,
+        "atkRatio": 104.5,
+        "flatDmg": 92,
+        "damageBase": 2654,
+        "damagePerLevel": 106,
+        "stagger": 2,
+        "enmity": false,
+        "tags": [
+          "aoe",
+          "chain_stage"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [],
+        "desc": "Deals 104.5% ATK + 92 per hit (2 hits) damage to up to 4 enemies within 4m. 2 Stagger Gauge Damage",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_004.png",
+        "estimated": [
+          "Per-level damage growth"
+        ],
+        "pveDamageModifierPct": 10
+      },
+      {
+        "name": "Relentless Kick",
+        "category": "Active",
+        "learnLevel": 23,
+        "cooldown": 120,
+        "mp": 0,
+        "castTime": 0,
+        "range": 4,
+        "targets": 4,
+        "charges": 1,
+        "atkRatio": 220,
+        "flatDmg": 1339,
+        "damageBase": 5588,
+        "damagePerLevel": 224,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "aoe",
+          "cc",
+          "burst",
+          "chain_stage"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [
+          "Defiance"
+        ],
+        "specialties": [],
+        "desc": "Deals 220% ATK + 1339 per hit (3 hits) damage to up to 4 enemies within 4m with a 75% chance to inflict Knockdown for 3s.",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_CO_SKILL_002.png",
+        "estimated": [
+          "Per-level damage growth"
+        ]
+      },
+      {
+        "name": "Phantom Kick",
+        "category": "Active",
+        "learnLevel": 3,
+        "cooldown": 0,
+        "mp": 0,
+        "castTime": 0,
+        "range": 20,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 140,
+        "flatDmg": 149,
+        "damageBase": 3556,
+        "damagePerLevel": 142,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "mobility",
+          "chain_stage"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [
+          "Whirlwind"
+        ],
+        "specialties": [],
+        "desc": "Deals 140% ATK + 149 damage to a target within 20m and pulls the target damaged by Whirlwind toward the caster.",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_007.png",
+        "estimated": [
+          "Per-level damage growth"
+        ]
+      },
+      {
+        "name": "Hurricane Kick",
+        "category": "Active",
+        "learnLevel": 23,
+        "cooldown": 0,
+        "mp": 0,
+        "castTime": 0,
+        "range": 4,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 155,
+        "flatDmg": 943,
+        "damageBase": 3937,
+        "damagePerLevel": 157,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "chain_stage"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [
+          "Flash Step"
+        ],
+        "specialties": [],
+        "desc": "Deals 155% ATK + 943 damage to a target within 4m and pushes them back by 10m.",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_046.png",
+        "estimated": [
+          "Per-level damage growth"
+        ]
+      },
+      {
+        "name": "Shadowslicer",
+        "category": "Active",
+        "learnLevel": 23,
+        "cooldown": 0,
+        "mp": 0,
+        "castTime": 0,
+        "range": 20,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 275,
+        "flatDmg": 1674,
+        "damageBase": 6985,
+        "damagePerLevel": 279,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "mobility",
+          "chain_stage"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [
+          "Discharge Energy"
+        ],
+        "specialties": [],
+        "desc": "Rushes to a target within 20m and deals 275% ATK + 1674 damage.",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_039.png",
+        "estimated": [
+          "Per-level damage growth"
+        ]
+      },
+      {
+        "name": "Mental Conversion",
+        "category": "Passive",
+        "learnLevel": 1,
+        "cooldown": 0,
+        "mp": 0,
+        "castTime": 0,
+        "range": 0,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 0,
+        "flatDmg": 0,
+        "damageBase": 0,
+        "damagePerLevel": 0,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "buff",
+          "defensive"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [],
+        "desc": "Converts 50% of Max MP into Max HP and 10% of Natural MP Regen into Natural HP Regen.",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_Passive_003.png",
+        "eventRule": {
+          "convertMpToHp": 0.5
+        },
+        "estimated": [
+          "Per-level damage growth"
+        ],
+        "defaultTankPriority": 120
+      },
+      {
+        "name": "Hold the Line",
+        "category": "Passive",
+        "learnLevel": 6,
+        "cooldown": 0,
+        "mp": 0,
+        "castTime": 0,
+        "range": 0,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 0,
+        "flatDmg": 0,
+        "damageBase": 0,
+        "damagePerLevel": 0,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "buff",
+          "defensive"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [],
+        "desc": "Increases the caster's Block by 200 and has a 50% chance to restore HP equal to 6% of damage taken.",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_Passive_001.png",
+        "eventRule": {
+          "restore": [
+            {
+              "resource": "incoming_heal",
+              "value": 3,
+              "pct": false,
+              "trigger": "struck"
+            }
+          ]
+        },
+        "estimated": [
+          "Per-level damage growth"
+        ],
+        "defaultPriority": 84,
+        "defaultTankPriority": 120
+      },
+      {
+        "name": "Shatter Frontline",
+        "category": "Passive",
+        "learnLevel": 9,
+        "cooldown": 0,
+        "mp": 0,
+        "castTime": 0,
+        "range": 0,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 32,
+        "flatDmg": 62,
+        "damageBase": 813,
+        "damagePerLevel": 33,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "buff"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [],
+        "desc": "Increases the caster's Accuracy by 100, Critical Hit by 100, and has a 25% chance to deal 32% ATK + 62 extra damage on landing a Front Attack. Cooldown: 1s",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_Passive_002.png",
+        "estimated": [
+          "Per-level damage growth"
+        ],
+        "defaultPriority": 87
+      },
+      {
+        "name": "Dominance",
+        "category": "Passive",
+        "learnLevel": 11,
+        "cooldown": 0,
+        "mp": 0,
+        "castTime": 0,
+        "range": 0,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 0,
+        "flatDmg": 0,
+        "damageBase": 0,
+        "damagePerLevel": 0,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "buff"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [],
+        "desc": "Increases the caster's Front Attack Damage Boost by 3%, PvE Damage Boost by 3%, and PvP Damage Boost by 1.5%.",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_Passive_004.png",
+        "estimated": [
+          "Per-level damage growth"
+        ],
+        "defaultPriority": 90
+      },
+      {
+        "name": "Rampage Boost",
+        "category": "Passive",
+        "learnLevel": 13,
+        "cooldown": 0,
+        "mp": 0,
+        "castTime": 0,
+        "range": 0,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 0,
+        "flatDmg": 0,
+        "damageBase": 0,
+        "damagePerLevel": 0,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "buff"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [],
+        "desc": "Increases Attack by 1.5% and Defense by 2.5% while [Normal], and increases Attack by 2.5% and Defense by 1.5% while in [Rampage].",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_Passive_005.png",
+        "eventRule": {
+          "permanent": {
+            "attack_inc_pct": 1.5,
+            "defense_pct": 2.5
+          },
+          "stance": {
+            "buff": "Rampage",
+            "delta": {
+              "attack_inc_pct": 1,
+              "defense_pct": -1
+            }
+          }
+        },
+        "estimated": [
+          "Per-level damage growth"
+        ],
+        "defaultPriority": 89
+      },
+      {
+        "name": "Impact Hit",
+        "category": "Passive",
+        "learnLevel": 15,
+        "cooldown": 0,
+        "mp": 0,
+        "castTime": 0,
+        "range": 0,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 0,
+        "flatDmg": 0,
+        "damageBase": 0,
+        "damagePerLevel": 0,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "buff"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [],
+        "desc": "Increases the caster's Impact-type Chance by 11.2% and Double Chance by 0.3%.",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_Passive_006.png",
+        "estimated": [
+          "Per-level damage growth"
+        ],
+        "defaultPriority": 88
+      },
+      {
+        "name": "Impact Blow",
+        "category": "Passive",
+        "learnLevel": 17,
+        "cooldown": 0,
+        "mp": 0,
+        "castTime": 0,
+        "range": 0,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 45,
+        "flatDmg": 199,
+        "damageBase": 1143,
+        "damagePerLevel": 46,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "buff"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [],
+        "desc": "Deals 45% ATK + 199 extra damage to targets afflicted with Stagger or an Impact-type status. Cooldown: 1s",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_Passive_008.png",
+        "estimated": [
+          "Per-level damage growth"
+        ]
+      },
+      {
+        "name": "Massive Rage",
+        "category": "Passive",
+        "learnLevel": 21,
+        "cooldown": 0,
+        "mp": 0,
+        "castTime": 0,
+        "range": 0,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 0,
+        "flatDmg": 0,
+        "damageBase": 0,
+        "damagePerLevel": 0,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "buff"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [],
+        "desc": "Increases the caster's Max Rage by 25 and Out-of-Combat Natural Rage Regen by 100, and consumes 100 Rage per second while in [Rampage]. Restores 5 Rage on defeating an enemy. Rage Restoration cooldown: 0.5s",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_Passive_007.png",
+        "rageOnCast": 5,
+        "eventRule": {
+          "restore": [
+            {
+              "resource": "rage",
+              "value": 5,
+              "pct": false,
+              "trigger": "kill",
+              "chance": 1
+            }
+          ]
+        },
+        "estimated": [
+          "Per-level damage growth"
+        ],
+        "defaultPriority": 86
+      },
+      {
+        "name": "Revitalization Contract",
+        "category": "Passive",
+        "learnLevel": 23,
+        "cooldown": 0,
+        "mp": 0,
+        "castTime": 0,
+        "range": 0,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 0,
+        "flatDmg": 0,
+        "damageBase": 0,
+        "damagePerLevel": 0,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "cc",
+          "buff",
+          "defensive"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [],
+        "desc": "Increases the caster's Status Effect Resist by 17%. Increases Status Effect Resist by 10% for 5s when hit while afflicted with Stun, Knockdown, Airborne, Frost, or Fear (up to 10 stacks). Immediately restores 35% Max HP when HP is 10% or less. Healing Cooldown: 60s Status Effect Resist Cooldown: 1s",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_Passive_009.png",
+        "eventRule": {
+          "restore": [
+            {
+              "resource": "hp",
+              "value": 35,
+              "pct": true,
+              "trigger": "low_hp"
+            }
+          ],
+          "cooldown": 60
+        },
+        "estimated": [
+          "Per-level damage growth"
+        ],
+        "defaultTankPriority": 120
+      },
+      {
+        "name": "Lightweight",
+        "category": "Passive",
+        "learnLevel": 25,
+        "cooldown": 0,
+        "mp": 0,
+        "castTime": 0,
+        "range": 0,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 30,
+        "flatDmg": 207,
+        "damageBase": 762,
+        "damagePerLevel": 30,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "buff"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [],
+        "desc": "Deals 30% ATK + 207 extra damage when landing an attack on a target with 50% HP or more. Cooldown: 1s",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_Passive_010.png",
+        "eventRule": {
+          "damage": {
+            "atk": 30,
+            "flat": 207,
+            "chance": 1,
+            "trigger": "attack",
+            "requires": "above:50"
+          }
+        },
+        "estimated": [
+          "Per-level damage growth"
+        ],
+        "defaultPriority": 85
+      },
+      {
+        "name": "Ferocity",
+        "category": "Dp",
+        "learnLevel": 22,
+        "cooldown": 90,
+        "mp": 0,
+        "castTime": 0,
+        "range": 0,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 0,
+        "flatDmg": 0,
+        "damageBase": 0,
+        "damagePerLevel": 0,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "buff"
+        ],
+        "buffs": [
+          {
+            "stat": "pve_dmg_boost_pct",
+            "valuePct": 20,
+            "duration": 20,
+            "target": "self"
+          },
+          {
+            "stat": "pvp_dmg_boost_pct",
+            "valuePct": 10,
+            "duration": 20,
+            "target": "self"
+          }
+        ],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 5,
+            "text": "+10% Move Speed",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 10,
+            "text": "+100 Critical Hit",
+            "effect": {
+              "type": "crit_pct",
+              "value": 100
+            }
+          },
+          {
+            "level": 15,
+            "text": "x1.5 [Rampage Boost] effect for the duration",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 20,
+            "text": "-30s cooldown",
+            "effect": {
+              "type": "cd_reduction",
+              "value": 30
+            }
+          }
+        ],
+        "desc": "Restores 52% Rage to the caster and increases PvE Damage Boost by 20% and PvP Damage Boost by 10% for 20s.",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_028.png",
+        "rageOnCastPct": 52,
+        "estimated": [],
+        "defaultPriority": 83
+      },
+      {
+        "name": "Surging Cleave",
+        "category": "Dp",
+        "learnLevel": 22,
+        "cooldown": 60,
+        "mp": 0,
+        "castTime": 0,
+        "range": 20,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 180,
+        "flatDmg": 1096,
+        "damageBase": 4572,
+        "damagePerLevel": 183,
+        "stagger": 50,
+        "enmity": false,
+        "tags": [
+          "mobility",
+          "cc",
+          "burst"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 5,
+            "text": "+100 Accuracy for 10s on skill use",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 10,
+            "text": "+50 Stagger Gauge Damage",
+            "effect": {
+              "type": "dmg_pct",
+              "value": 50
+            }
+          },
+          {
+            "level": 15,
+            "text": "+10% PvE Damage Boost, +5% PvP Damage Boost",
+            "effect": {
+              "type": "dmg_pct",
+              "value": 10
+            }
+          },
+          {
+            "level": 20,
+            "text": "Critical Hit on hit",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          }
+        ],
+        "desc": "Rushes to a target within 20m and deals 180% ATK + 1096 damage with a 50% chance to inflict Stun for 2s. 100% chance to inflict Stun on NPC targets. 50 Stagger Gauge Damage",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_029.png",
+        "estimated": [
+          "Per-level damage growth"
+        ]
+      },
+      {
+        "name": "Quake",
+        "category": "Dp",
+        "learnLevel": 22,
+        "cooldown": 30,
+        "mp": 0,
+        "castTime": 0,
+        "range": 10,
+        "targets": 4,
+        "charges": 1,
+        "atkRatio": 190,
+        "flatDmg": 1157,
+        "damageBase": 4826,
+        "damagePerLevel": 193,
+        "stagger": 20,
+        "enmity": false,
+        "tags": [
+          "aoe",
+          "mobility",
+          "burst"
+        ],
+        "buffs": [],
+        "debuffs": [
+          {
+            "stat": "enemy_combat_speed_down_pct",
+            "valuePct": 30,
+            "duration": 3,
+            "target": "enemy"
+          }
+        ],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 5,
+            "text": "+10m range",
+            "effect": {
+              "type": "aoe_or_range",
+              "value": 10
+            }
+          },
+          {
+            "level": 10,
+            "text": "+2s Slow and Lethargy duration",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 15,
+            "text": "Has a 30% chance to inflict Knockdown for 2s",
+            "effect": {
+              "type": "cc",
+              "value": 30
+            }
+          },
+          {
+            "level": 20,
+            "text": "+1 consecutive use",
+            "effect": {
+              "type": "extra_use",
+              "value": 1
+            }
+          }
+        ],
+        "desc": "Moves to a target within 10m and deals 190% ATK + 1157 damage to up to 4 enemies nearby. Has a 50% chance to reduce enemy Move Speed and Combat Speed by 30% for 3s. 20 Stagger Gauge Damage",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_030.png",
+        "estimated": [
+          "Per-level damage growth"
+        ]
+      },
+      {
+        "name": "Pulverize",
+        "category": "Dp",
+        "learnLevel": 22,
+        "cooldown": 60,
+        "mp": 0,
+        "castTime": 0,
+        "range": 0,
+        "targets": 4,
+        "charges": 1,
+        "atkRatio": 0,
+        "flatDmg": 0,
+        "damageBase": 0,
+        "damagePerLevel": 0,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "aoe",
+          "buff",
+          "burst"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 5,
+            "text": "+5s duration",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 10,
+            "text": "Activates every 5 hits",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 15,
+            "text": "x1.5 [Shatter Frontline] effect for the duration",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 20,
+            "text": "+20% Pulverize damage",
+            "effect": {
+              "type": "dmg_pct",
+              "value": 20
+            }
+          }
+        ],
+        "desc": "Every 8th hit deals 99% ATK + 602 damage 2 times to up to 4 enemies within 4m of the caster for 20s. Hit Stacking Cooldown: 0.5s",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_031.png",
+        "activatedEffects": [
+          {
+            "trigger": "attack",
+            "chance": 1,
+            "stacks": 8,
+            "duration": 20,
+            "hits": 2,
+            "icd": 0.5,
+            "type": "counter",
+            "atk": 198,
+            "flat": 1204
+          }
+        ],
+        "estimated": [],
+        "defaultPriority": 81
+      },
+      {
+        "name": "Sever Bloodstream",
+        "category": "Dp",
+        "learnLevel": 22,
+        "cooldown": 30,
+        "mp": 0,
+        "castTime": 0,
+        "range": 4,
+        "targets": 4,
+        "charges": 1,
+        "atkRatio": 170,
+        "flatDmg": 1035,
+        "damageBase": 4318,
+        "damagePerLevel": 173,
+        "stagger": 20,
+        "enmity": false,
+        "tags": [
+          "aoe",
+          "burst"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 5,
+            "text": "Removes 2 buffs",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 10,
+            "text": "Breaks Protective Shields",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 15,
+            "text": "+20% damage when target's HP is 40% or less",
+            "effect": {
+              "type": "dmg_pct",
+              "value": 20
+            }
+          },
+          {
+            "level": 20,
+            "text": "Deals 10% Max HP damage if target is a player",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          }
+        ],
+        "desc": "Deals 170% ATK + 1035 per hit (2 hits) damage to up to 4 enemies within 4m and reduces their Incoming Heal and HP Potion Recovery by 75% and HP absorption by 37.5% for 10s. Absorbs 30% HP. 20 Stagger Gauge Damage",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_032.png",
+        "estimated": [
+          "Per-level damage growth"
+        ]
+      },
+      {
+        "name": "Phantom",
+        "category": "Dp",
+        "learnLevel": 22,
+        "cooldown": 90,
+        "mp": 0,
+        "castTime": 0,
+        "range": 4,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 0,
+        "flatDmg": 0,
+        "damageBase": 0,
+        "damagePerLevel": 0,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "buff",
+          "burst"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 5,
+            "text": "+10% clone summon chance",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 10,
+            "text": "+7% Double Chance",
+            "effect": {
+              "type": "dmg_pct",
+              "value": 7
+            }
+          },
+          {
+            "level": 15,
+            "text": "x1.5 [Dominance] effect for the duration",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 20,
+            "text": "-30s cooldown",
+            "effect": {
+              "type": "cd_reduction",
+              "value": 30
+            }
+          }
+        ],
+        "desc": "Has a 15% chance to summon up to 5 clones on landing an attack for 10.5s. Each clone deals 56.25% ATK + 342 damage.",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_033.png",
+        "activatedEffects": [
+          {
+            "trigger": "attack",
+            "chance": 0.15,
+            "stacks": 0,
+            "duration": 10.5,
+            "hits": 1,
+            "icd": 0,
+            "maxProcs": 5,
+            "type": "counter",
+            "atk": 56.25,
+            "flat": 342
+          }
+        ],
+        "estimated": [],
+        "defaultPriority": 82
+      },
+      {
+        "name": "Focused Block", "useGuardOffensively": true,
+        "category": "Dp",
+        "learnLevel": 22,
+        "cooldown": 10,
+        "mp": 0,
+        "castTime": 0,
+        "range": 0,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 0,
+        "flatDmg": 0,
+        "damageBase": 0,
+        "damagePerLevel": 0,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "defensive"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 5,
+            "text": "+1 consecutive use",
+            "effect": {
+              "type": "extra_use",
+              "value": 1
+            }
+          },
+          {
+            "level": 10,
+            "text": "Changes to mobile skill",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 15,
+            "text": "Resets [Exploding Fist] and [Ascending Blow] cooldown on Block",
+            "effect": {
+              "type": "reset_self",
+              "value": 1
+            }
+          },
+          {
+            "level": 20,
+            "text": "+1 consecutive use",
+            "effect": {
+              "type": "extra_use",
+              "value": 1
+            }
+          }
+        ],
+        "desc": "Temporarily increases Block Damage Reduction by 100% and guarantees Parry. Restores 110 Rage and 110 Stamina once on Block. Reduces cooldown by 0.15s on Block.",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_035.png",
+        "estimated": [],
+        "defaultPriority": 80
+      },
+      {
+        "name": "Unstoppable",
+        "category": "Dp",
+        "learnLevel": 22,
+        "cooldown": 180,
+        "mp": 0,
+        "castTime": 0,
+        "range": 0,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 0,
+        "flatDmg": 0,
+        "damageBase": 0,
+        "damagePerLevel": 0,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "defensive"
+        ],
+        "buffs": [
+          {
+            "stat": "dmg_reduction_pct",
+            "valuePct": 60,
+            "duration": 4,
+            "target": "self"
+          }
+        ],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 5,
+            "text": "+20% Status Effect Resist",
+            "effect": {
+              "type": "defensive",
+              "value": 20
+            }
+          },
+          {
+            "level": 10,
+            "text": "Restores 10% HP when effect expires naturally",
+            "effect": {
+              "type": "heal_or_sustain",
+              "value": 10
+            }
+          },
+          {
+            "level": 15,
+            "text": "+10% HP limit",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 20,
+            "text": "Status Effect Immunity",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          }
+        ],
+        "desc": "Prevents the caster's HP from falling to 40% or less for 4s. Cannot block certain powerful attacks. Unaffected by cooldown increase effects from skills. Salvation, Barrier Spell, and Unstoppable effects cannot be applied for 30s if Invincibility stacking is blocked.",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_036.png",
+        "estimated": [],
+        "defaultTankPriority": 120
+      },
+      {
+        "name": "Full Force",
+        "category": "Dp",
+        "learnLevel": 22,
+        "cooldown": 60,
+        "mp": 0,
+        "castTime": 0,
+        "range": 4,
+        "targets": 4,
+        "charges": 1,
+        "atkRatio": 318.75,
+        "flatDmg": 1941,
+        "damageBase": 8096,
+        "damagePerLevel": 324,
+        "stagger": 20,
+        "enmity": false,
+        "tags": [
+          "aoe",
+          "burst"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 5,
+            "text": "Changes to mobile skill",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 10,
+            "text": "Lands as a Critical Hit while in [Rampage]",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 15,
+            "text": "-30s cooldown",
+            "effect": {
+              "type": "cd_reduction",
+              "value": 30
+            }
+          },
+          {
+            "level": 20,
+            "text": "Resets cooldown on defeating an enemy with [Full Force]",
+            "effect": {
+              "type": "reset_self",
+              "value": 1
+            }
+          }
+        ],
+        "desc": "Deals 318.75–1753.13% ATK + 1941–10676 damage to up to 4 enemies within 4m. Consumes all Rage on use. Increases PvE Damage by 50% and PvP Damage by 20% for each 10% increase in Rage consumed relative to maximum Rage. Reduces [Exploding Fist] and [Ascending Blow] cooldowns by up to 100%. Recovers up to 50% Rage on hit. 20 Stagger Gauge Damage",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_037.png",
+        "resourceSpend": {
+          "resource": "rage",
+          "minDamage": 0,
+          "useRange": true,
+          "maxAtk": 1753.13,
+          "maxFlat": 10676,
+          "pvePer10": 50,
+          "pvpPer10": 20,
+          "refundPct": 50,
+          "cooldownTargets": [
+            "Exploding Fist",
+            "Ascending Blow"
+          ]
+        },
+        "estimated": [
+          "Per-level damage growth"
+        ],
+        "stanceCrit": [
+          "Rampage"
+        ],
+        "stanceCritSpecialty": "Lands as a Critical Hit while in [Rampage]",
+        "defaultPriority": 79,
+        "pveDamageModifierPct": -15
+      },
+      {
+        "name": "Assault Blow",
+        "category": "Dp",
+        "learnLevel": 22,
+        "cooldown": 120,
+        "mp": 0,
+        "castTime": 0,
+        "range": 20,
+        "targets": 4,
+        "charges": 1,
+        "atkRatio": 175,
+        "flatDmg": 1065,
+        "damageBase": 4445,
+        "damagePerLevel": 178,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "aoe",
+          "cc",
+          "burst"
+        ],
+        "buffs": [
+          {
+            "stat": "defense_pct",
+            "valuePct": 20,
+            "duration": 10,
+            "target": "self"
+          }
+        ],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 5,
+            "text": "+20% Attack for 5s on hit",
+            "effect": {
+              "type": "dmg_pct",
+              "value": 20
+            }
+          },
+          {
+            "level": 10,
+            "text": "Deals 500 MP damage on hit",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 15,
+            "text": "+10m range",
+            "effect": {
+              "type": "aoe_or_range",
+              "value": 10
+            }
+          },
+          {
+            "level": 20,
+            "text": "+20% Stun Chance",
+            "effect": {
+              "type": "cc",
+              "value": 20
+            }
+          }
+        ],
+        "desc": "Selects a target within 20m and deals 175% ATK + 1065 damage to up to 4 enemies within 4m of the target with a 30% chance to inflict Stun for 3s. 100% chance to inflict Stun on NPC targets. Increases Defense and all Element Tolerance by up to 80% proportional to the number of targets hit. Unaffected by cooldown reduction effects from skills.",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_CO_SKILL_003.png",
+        "estimated": [
+          "Per-level damage growth"
+        ]
+      },
+      {
+        "name": "Discharge Energy",
+        "category": "Dp",
+        "learnLevel": 22,
+        "cooldown": 45,
+        "mp": 0,
+        "castTime": 0,
+        "range": 20,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 230,
+        "flatDmg": 1400,
+        "damageBase": 5842,
+        "damagePerLevel": 234,
+        "stagger": 15,
+        "enmity": false,
+        "tags": [
+          "burst"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 5,
+            "text": "Adds Chain Skill [Shadowslicer]",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 10,
+            "text": "Resets cooldown on defeating an enemy",
+            "effect": {
+              "type": "reset_self",
+              "value": 1
+            }
+          },
+          {
+            "level": 15,
+            "text": "Critical Hit on hit",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 20,
+            "text": "Deals AoE damage",
+            "effect": {
+              "type": "aoe_or_range",
+              "value": 1
+            }
+          }
+        ],
+        "desc": "Deals 230% ATK + 1400 damage to a target within 20m. 15 Stagger Gauge Damage",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_039.png",
+        "estimated": [
+          "Per-level damage growth"
+        ]
+      },
+      {
+        "name": "Time Bomb",
+        "category": "Dp",
+        "learnLevel": 22,
+        "cooldown": 45,
+        "mp": 0,
+        "castTime": 0,
+        "range": 0,
+        "targets": 4,
+        "charges": 1,
+        "atkRatio": 230,
+        "flatDmg": 1400,
+        "damageBase": 5842,
+        "damagePerLevel": 234,
+        "stagger": 0,
+        "enmity": false,
+        "tags": [
+          "aoe",
+          "cc",
+          "burst"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 5,
+            "text": "+1s Stun duration on hit",
+            "effect": {
+              "type": "cc",
+              "value": 1
+            }
+          },
+          {
+            "level": 10,
+            "text": "+10s Time Bomb duration",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 15,
+            "text": "Deals explosion damage at the caster's location and does not return if [Rewind] is not used",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 20,
+            "text": "Removes Incapacitated on using [Rewind]",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          }
+        ],
+        "desc": "Summons a time zone at the caster's location. Using [Rewind] within 20s or waiting 20s returns the caster to the zone and deals 230% ATK + 1400 damage to up to 4 enemies within 4m of the zone with a 50% chance to inflict Stun for 3s. 100% chance to inflict Stun on NPC targets.",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_040.png",
+        "estimated": [
+          "Per-level damage growth"
+        ]
+      },
+      {
+        "name": "Flash Step",
+        "category": "Dp",
+        "learnLevel": 22,
+        "cooldown": 30,
+        "mp": 0,
+        "castTime": 0,
+        "range": 20,
+        "targets": 1,
+        "charges": 1,
+        "atkRatio": 180,
+        "flatDmg": 1096,
+        "damageBase": 4572,
+        "damagePerLevel": 183,
+        "stagger": 15,
+        "enmity": false,
+        "tags": [
+          "mobility",
+          "burst"
+        ],
+        "buffs": [],
+        "debuffs": [],
+        "resets": [],
+        "triggers": [],
+        "triggeredBy": [],
+        "specialties": [
+          {
+            "level": 5,
+            "text": "Changes to AoE skill",
+            "effect": {
+              "type": "aoe_or_range",
+              "value": 1
+            }
+          },
+          {
+            "level": 10,
+            "text": "[Hurricane Kick] inflicts Root for 3s",
+            "effect": {
+              "type": "cc",
+              "value": 3
+            }
+          },
+          {
+            "level": 15,
+            "text": "Critical Hit on hit",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          },
+          {
+            "level": 20,
+            "text": "+10m [Hurricane Kick] Knock Back on hit",
+            "effect": {
+              "type": "utility",
+              "value": 1
+            }
+          }
+        ],
+        "desc": "Moves to the opposite side of a target within 20m and deals 180% ATK + 1096 damage. 15 Stagger Gauge Damage",
+        "iconUrl": "https://assets.playnccdn.com/static-aion2-gamedata/resources/ICON_GT_SKILL_046.png",
+        "estimated": [
+          "Per-level damage growth"
+        ]
+      }
     ]
   }
 }

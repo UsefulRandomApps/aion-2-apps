@@ -1,0 +1,481 @@
+{
+  "version": "Season 2 (Dec 2026)",
+  "note": "Calibrated from Global parses, TW Bahamut tests, KR Inven, and aion2maps.com (Dec 24, 2026). Unconfirmed stagger, parry-slope, and boss player-CC mechanics are explicitly tagged as unknown_tunable.",
+  "targets": {
+    "training_dummy": {
+      "id": "training_dummy",
+      "name": "Training Dummy",
+      "category": "dummy",
+      "level": 45,
+      "isBoss": false,
+      "isPvP": false,
+      "ccImmune": true,
+      "ccAllowedDuringStagger": false,
+      "defense": 1800,
+      "damageTolerancePct": 10,
+      "critDamageTolerancePct": 0,
+      "doubleResistPct": 0,
+      "critHitResist": 390,
+      "critFor50Pct": 890,
+      "accuracyNoParry": 0,
+      "levelFactor": 1,
+      "defaultPositional": {
+        "frontPct": 1,
+        "backPct": 0
+      },
+      "stagger": {
+        "enabled": false,
+        "gaugeHp": 0,
+        "exhaustDurationSec": 0,
+        "cooldownSec": 0
+      },
+      "playerCcMechanics": [],
+      "incomingDps": 0,
+      "confidence": "community_tested",
+      "source": "aion2maps.com (Dec 24, 2026) & Global parses"
+    },
+    "transcendence_s2": {
+      "id": "transcendence_s2",
+      "name": "Transcendence Stage 2 (Deus / Arkanis)",
+      "category": "boss",
+      "level": 68,
+      "isBoss": true,
+      "isPvP": false,
+      "ccImmune": true,
+      "ccAllowedDuringStagger": true,
+      "defense": 8580,
+      "damageTolerancePct": 68,
+      "critDamageTolerancePct": 0,
+      "doubleResistPct": 0,
+      "critHitResist": 920,
+      "critFor50Pct": 1420,
+      "accuracyNoParry": 870,
+      "levelFactor": 0.77,
+      "defaultPositional": {
+        "frontPct": 0.3,
+        "backPct": 0.45
+      },
+      "stagger": {
+        "enabled": true,
+        "gaugeHp": 450,
+        "exhaustDurationSec": 8,
+        "cooldownSec": 40,
+        "confidence": "unknown_tunable"
+      },
+      "playerCcMechanics": [
+        {
+          "name": "Shockwave Knockdown",
+          "firstAtSec": 22,
+          "intervalSec": 32,
+          "ccType": "knockdown",
+          "durationSec": 2.5,
+          "breakable": true,
+          "confidence": "unknown_tunable"
+        }
+      ],
+      "incomingDps": 3200,
+      "confidence": "community_tested",
+      "source": "aion2maps.com (7,400-8,200 base + 10% passive defense)",
+      "realFightEfficiency": {
+        "castRateFactor": 1.0,
+        "confidence": "estimate",
+        "note": "No separate downtime multiplier is applied to damage. Per-hit damage is computed from the published formula. Cast timing uses the rotation, chain windows, and modeled CC locks. A boss-specific downtime factor stays 1.0 until a recorded fight shows idle time that the rotation model does not already include."
+      }
+    },
+    "hard_krao_draupnir": {
+      "id": "hard_krao_draupnir",
+      "name": "Hard Krao Cave / Draupnir",
+      "category": "boss",
+      "level": 68,
+      "isBoss": true,
+      "isPvP": false,
+      "ccImmune": true,
+      "ccAllowedDuringStagger": true,
+      "defense": 9250,
+      "damageTolerancePct": 58,
+      "critDamageTolerancePct": 5,
+      "doubleResistPct": 5,
+      "critHitResist": 1040,
+      "critFor50Pct": 1540,
+      "accuracyNoParry": 1000,
+      "levelFactor": 0.77,
+      "defaultPositional": {
+        "frontPct": 0.3,
+        "backPct": 0.45
+      },
+      "stagger": {
+        "enabled": true,
+        "gaugeHp": 500,
+        "exhaustDurationSec": 8,
+        "cooldownSec": 42,
+        "confidence": "unknown_tunable"
+      },
+      "playerCcMechanics": [
+        {
+          "name": "Tail Sweep Knockdown",
+          "firstAtSec": 20,
+          "intervalSec": 30,
+          "ccType": "knockdown",
+          "durationSec": 2.5,
+          "breakable": true,
+          "confidence": "unknown_tunable"
+        }
+      ],
+      "incomingDps": 3600,
+      "confidence": "estimate",
+      "source": "aion2maps.com (Dec 24, 2026); estimated Hard-mode mitigation extrapolated from the paired Normal and Hard calibration.",
+      "realFightEfficiency": {
+        "castRateFactor": 1.0,
+        "confidence": "estimate",
+        "note": "No separate downtime multiplier is applied to damage. Per-hit damage is computed from the published formula. Cast timing uses the rotation, chain windows, and modeled CC locks. A boss-specific downtime factor stays 1.0 until a recorded fight shows idle time that the rotation model does not already include."
+      },
+      "calibrationDifficulty": "hard"
+    },
+    "hard_urugugu_vakron": {
+      "id": "hard_urugugu_vakron",
+      "name": "Hard Urugugu Canyon / Vakron Sky Island",
+      "category": "boss",
+      "level": 70,
+      "isBoss": true,
+      "isPvP": false,
+      "ccImmune": true,
+      "ccAllowedDuringStagger": true,
+      "defense": 9650,
+      "damageTolerancePct": 67,
+      "critDamageTolerancePct": 5,
+      "doubleResistPct": 5,
+      "critHitResist": 1055,
+      "critFor50Pct": 1555,
+      "accuracyNoParry": 925,
+      "levelFactor": 0.75,
+      "defaultPositional": {
+        "frontPct": 0.3,
+        "backPct": 0.45
+      },
+      "stagger": {
+        "enabled": true,
+        "gaugeHp": 520,
+        "exhaustDurationSec": 8,
+        "cooldownSec": 42,
+        "confidence": "unknown_tunable"
+      },
+      "playerCcMechanics": [
+        {
+          "name": "Roar Stun",
+          "firstAtSec": 24,
+          "intervalSec": 34,
+          "ccType": "stun",
+          "durationSec": 2.5,
+          "breakable": true,
+          "confidence": "unknown_tunable"
+        }
+      ],
+      "incomingDps": 3900,
+      "confidence": "estimate",
+      "source": "aion2maps.com (Dec 24, 2026); estimated Hard-mode mitigation extrapolated from the paired Normal and Hard calibration.",
+      "realFightEfficiency": {
+        "castRateFactor": 1.0,
+        "confidence": "estimate",
+        "note": "No separate downtime multiplier is applied to damage. Per-hit damage is computed from the published formula. Cast timing uses the rotation, chain windows, and modeled CC locks. A boss-specific downtime factor stays 1.0 until a recorded fight shows idle time that the rotation model does not already include."
+      },
+      "calibrationDifficulty": "hard"
+    },
+    "cradle_normal": {
+      "id": "cradle_normal",
+      "name": "Cradle of Nihility [Normal] — Solemn Valkan",
+      "category": "boss",
+      "level": 71,
+      "isBoss": true,
+      "isPvP": false,
+      "ccImmune": true,
+      "ccAllowedDuringStagger": true,
+      "defense": 16700,
+      "damageTolerancePct": 74,
+      "critDamageTolerancePct": 5,
+      "doubleResistPct": 5,
+      "critHitResist": 960,
+      "critFor50Pct": 1460,
+      "accuracyNoParry": 850,
+      "levelFactor": 0.74,
+      "defaultPositional": {
+        "frontPct": 0.3,
+        "backPct": 0.43
+      },
+      "stagger": {
+        "enabled": true,
+        "gaugeHp": 600,
+        "exhaustDurationSec": 8,
+        "cooldownSec": 45,
+        "confidence": "unknown_tunable"
+      },
+      "playerCcMechanics": [
+        {
+          "name": "Void Slam Knockdown",
+          "firstAtSec": 18,
+          "intervalSec": 28,
+          "ccType": "knockdown",
+          "durationSec": 2.5,
+          "breakable": true,
+          "confidence": "unknown_tunable"
+        }
+      ],
+      "incomingDps": 4500,
+      "confidence": "estimate",
+      "source": "Global parses via aion2maps.com (Dec 24, 2026); defense, damage tolerance and damage reduction are estimates fitted jointly to Normal and Hard recordings.",
+      "realFightEfficiency": {
+        "castRateFactor": 1.0,
+        "confidence": "estimate",
+        "note": "No separate downtime multiplier is applied to damage. Per-hit damage is computed from the published formula. Cast timing uses the rotation, chain windows, and modeled CC locks. A boss-specific downtime factor stays 1.0 until a recorded fight shows idle time that the rotation model does not already include."
+      },
+      "calibrationDifficulty": "normal"
+    },
+    "eternal_ludra": {
+      "id": "eternal_ludra",
+      "name": "Eternal Ludra (Final Boss)",
+      "category": "boss",
+      "level": 75,
+      "isBoss": true,
+      "isPvP": false,
+      "ccImmune": true,
+      "ccAllowedDuringStagger": true,
+      "defense": 13000,
+      "damageTolerancePct": 78,
+      "critDamageTolerancePct": 10,
+      "doubleResistPct": 10,
+      "critHitResist": 1300,
+      "critFor50Pct": 1800,
+      "accuracyNoParry": 1150,
+      "levelFactor": 0.7,
+      "defaultPositional": {
+        "frontPct": 0.3,
+        "backPct": 0.43
+      },
+      "stagger": {
+        "enabled": true,
+        "gaugeHp": 650,
+        "exhaustDurationSec": 8,
+        "cooldownSec": 45,
+        "confidence": "unknown_tunable"
+      },
+      "playerCcMechanics": [
+        {
+          "name": "Tempest Knockdown",
+          "firstAtSec": 16,
+          "intervalSec": 26,
+          "ccType": "knockdown",
+          "durationSec": 3,
+          "breakable": true,
+          "confidence": "unknown_tunable"
+        }
+      ],
+      "incomingDps": 5000,
+      "confidence": "community_tested",
+      "source": "aion2maps.com (Dec 24, 2026)",
+      "realFightEfficiency": {
+        "castRateFactor": 1.0,
+        "confidence": "estimate",
+        "note": "No separate downtime multiplier is applied to damage. Per-hit damage is computed from the published formula. Cast timing uses the rotation, chain windows, and modeled CC locks. A boss-specific downtime factor stays 1.0 until a recorded fight shows idle time that the rotation model does not already include."
+      }
+    },
+    "cradle_hard": {
+      "id": "cradle_hard",
+      "name": "Cradle of Nihility [Hard] — Solemn Valkan",
+      "category": "boss",
+      "level": 76,
+      "isBoss": true,
+      "isPvP": false,
+      "ccImmune": true,
+      "ccAllowedDuringStagger": true,
+      "defense": 19900,
+      "damageTolerancePct": 96,
+      "critDamageTolerancePct": 7.5,
+      "doubleResistPct": 7,
+      "critHitResist": 1115,
+      "critFor50Pct": 1615,
+      "accuracyNoParry": 850,
+      "levelFactor": 0.69,
+      "defaultPositional": {
+        "frontPct": 0.3,
+        "backPct": 0.43
+      },
+      "stagger": {
+        "enabled": true,
+        "gaugeHp": 750,
+        "exhaustDurationSec": 8,
+        "cooldownSec": 45,
+        "confidence": "unknown_tunable"
+      },
+      "playerCcMechanics": [
+        {
+          "name": "Void Slam Knockdown",
+          "firstAtSec": 15,
+          "intervalSec": 25,
+          "ccType": "knockdown",
+          "durationSec": 3,
+          "breakable": true,
+          "confidence": "unknown_tunable"
+        }
+      ],
+      "incomingDps": 5800,
+      "confidence": "estimate",
+      "source": "Global parses via aion2maps.com (Dec 24, 2026); defense, damage tolerance and damage reduction are estimates fitted jointly to Normal and Hard recordings.",
+      "realFightEfficiency": {
+        "castRateFactor": 1.0,
+        "confidence": "estimate",
+        "note": "No separate downtime multiplier is applied to damage. Per-hit damage is computed from the published formula. Cast timing uses the rotation, chain windows, and modeled CC locks. A boss-specific downtime factor stays 1.0 until a recorded fight shows idle time that the rotation model does not already include."
+      },
+      "calibrationDifficulty": "hard"
+    },
+    "submerged_life_s3": {
+      "id": "submerged_life_s3",
+      "name": "Submerged Life Temple Stage 3 (Final Boss)",
+      "category": "boss",
+      "level": 79,
+      "isBoss": true,
+      "isPvP": false,
+      "ccImmune": true,
+      "ccAllowedDuringStagger": true,
+      "defense": 21400,
+      "damageTolerancePct": 97,
+      "critDamageTolerancePct": 7,
+      "doubleResistPct": 7,
+      "critHitResist": 1140,
+      "critFor50Pct": 1640,
+      "accuracyNoParry": 850,
+      "levelFactor": 0.66,
+      "defaultPositional": {
+        "frontPct": 0.3,
+        "backPct": 0.43
+      },
+      "stagger": {
+        "enabled": true,
+        "gaugeHp": 800,
+        "exhaustDurationSec": 8,
+        "cooldownSec": 45,
+        "confidence": "unknown_tunable"
+      },
+      "playerCcMechanics": [
+        {
+          "name": "Tidal Crush Stun",
+          "firstAtSec": 16,
+          "intervalSec": 26,
+          "ccType": "stun",
+          "durationSec": 3,
+          "breakable": true,
+          "confidence": "unknown_tunable"
+        }
+      ],
+      "incomingDps": 6200,
+      "confidence": "community_tested",
+      "source": "Global parses via aion2maps.com (Dec 24, 2026)",
+      "realFightEfficiency": {
+        "castRateFactor": 1.0,
+        "confidence": "estimate",
+        "note": "No separate downtime multiplier is applied to damage. Per-hit damage is computed from the published formula. Cast timing uses the rotation, chain windows, and modeled CC locks. A boss-specific downtime factor stays 1.0 until a recorded fight shows idle time that the rotation model does not already include."
+      }
+    },
+    "trash_aoe_4": {
+      "id": "trash_aoe_4",
+      "name": "Dungeon Trash / Cleave (4 CC-able Targets)",
+      "category": "trash",
+      "level": 45,
+      "isBoss": false,
+      "isPvP": false,
+      "ccImmune": false,
+      "ccAllowedDuringStagger": true,
+      "targets": 4,
+      "defense": 4500,
+      "damageTolerancePct": 25,
+      "critDamageTolerancePct": 0,
+      "doubleResistPct": 0,
+      "critHitResist": 450,
+      "critFor50Pct": 950,
+      "accuracyNoParry": 500,
+      "levelFactor": 1,
+      "defaultPositional": {
+        "frontPct": 0.5,
+        "backPct": 0.25
+      },
+      "stagger": {
+        "enabled": false,
+        "gaugeHp": 0,
+        "exhaustDurationSec": 0,
+        "cooldownSec": 0
+      },
+      "playerCcMechanics": [
+        {
+          "name": "Pack Stun",
+          "firstAtSec": 18,
+          "intervalSec": 28,
+          "ccType": "stun",
+          "durationSec": 2,
+          "breakable": true,
+          "confidence": "unknown_tunable"
+        }
+      ],
+      "incomingDps": 2800,
+      "confidence": "unknown_tunable",
+      "source": "Standard dungeon pack profile (CC-able)"
+    },
+    "pvp_duel": {
+      "id": "pvp_duel",
+      "name": "PvP Opponent (Level 45 Player)",
+      "category": "pvp",
+      "level": 45,
+      "isBoss": false,
+      "isPvP": true,
+      "ccImmune": false,
+      "ccAllowedDuringStagger": true,
+      "defense": 11000,
+      "damageTolerancePct": 35,
+      "critDamageTolerancePct": 5,
+      "doubleResistPct": 5,
+      "critHitResist": 900,
+      "critFor50Pct": 1400,
+      "accuracyNoParry": 950,
+      "evasion": 700,
+      "block": 600,
+      "levelFactor": 1,
+      "defaultPositional": {
+        "frontPct": 0.55,
+        "backPct": 0.25
+      },
+      "stagger": {
+        "enabled": false,
+        "gaugeHp": 0,
+        "exhaustDurationSec": 0,
+        "cooldownSec": 0
+      },
+      "playerCcMechanics": [
+        {
+          "name": "Enemy Stun / Knockdown",
+          "firstAtSec": 10,
+          "intervalSec": 18,
+          "ccType": "stun",
+          "durationSec": 2.5,
+          "breakable": true,
+          "confidence": "unknown_tunable"
+        }
+      ],
+      "incomingDps": 4200,
+      "confidence": "confirmed",
+      "source": "NCSoft Dec 23, 2026 PvP patch (-50% dmg, 1.25x crit, 1.5x double)"
+    }
+  },
+  "difficultyCalibration": {
+    "normal": {
+      "defenseAdd": 3300,
+      "damageToleranceAddPct": 30,
+      "damageReductionPct": 22.9,
+      "confidence": "estimate (fitted)",
+      "source": "One shared boss-side fit across skills from paired Normal and Hard recordings of the same boss."
+    },
+    "hard": {
+      "defenseAdd": 3100,
+      "damageToleranceAddPct": 40,
+      "damageReductionPct": 17.9,
+      "confidence": "estimate (fitted)",
+      "source": "One shared boss-side fit across skills from paired Normal and Hard recordings of the same boss."
+    }
+  }
+}
